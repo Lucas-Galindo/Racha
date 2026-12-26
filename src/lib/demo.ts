@@ -1,7 +1,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { DEMO_LOGIN, friendly, type Backend } from './backend'
 import { drawTeams } from './draw'
-import { call, setup } from './pg'
+import { call, setup, upgrade } from './pg'
 import { signupError } from './signup'
 import type { Match, Position } from './types'
 
@@ -63,7 +63,7 @@ async function seed(db: PGlite) {
   await make(ids[0], 'Society do Parque', '1', next(3, 20), 60, 24000, 13)
   await make(ids[1], 'Quadra da Vila', '', next(6, 9, 1), 60, 18000, 9)
   const m = await call<Match>(db, ids[0], 'get_match', { p_match: big })
-  const d = drawTeams(m.entries.filter((e) => e.playing))
+  const d = drawTeams(m.entries.filter((e) => e.playing).map((e) => ({ ...e, stars: e.stars ?? 3 })))
   await call(db, ids[0], 'save_draw', { p_match: big, p_teams: d.teams, p_keepers: d.keepers, p_order: d.turn_order })
 }
 
@@ -81,7 +81,10 @@ async function open(): Promise<PGlite> {
   // Se a primeira abertura foi interrompida no meio, o banco ficou pela metade: recomeça do zero.
   const r = await db.query<{ ready: boolean }>(
     `select to_regclass('public.demo_ready') is not null as ready`)
-  if (r.rows[0].ready) return db
+  if (r.rows[0].ready) {
+    await upgrade(db)
+    return db
+  }
   if (mine) {
     await db.close()
     await new Promise<void>((done, fail) => {

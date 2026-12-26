@@ -9,10 +9,11 @@ import { POSITIONS, positionLabel, type Entry, type Match } from '../lib/types'
 import { inviteText, teamsText } from '../lib/whatsapp'
 import { AddPeople } from './AddPeople'
 import { copy, Disc, oops, Sheet, Stars, toast } from './bits'
+import { Level } from './Levels'
 import { usePhotos } from './photos'
 import { Pitch } from './Pitch'
 
-type Open = null | 'add' | 'leave' | 'invite' | 'redraw' | { entry: string }
+type Open = null | 'add' | 'leave' | 'invite' | 'redraw' | 'levels' | { entry: string }
 const PAIRS: [number, number][] = [[0, 1], [1, 2], [2, 0]]
 const FROM = { fixo: 'só joga no gol', time: 'reveza com o time', fora: 'vem de quem está fora' }
 
@@ -75,12 +76,14 @@ export function MatchPage({ id }: { id: string }) {
   const rank = (x: string) => POSITIONS.findIndex((p) => p.id === byId.get(x)?.position)
   const myTeam = draw?.teams.findIndex((t) => t.includes(m.my_entry ?? '')) ?? -1
   const mine = m.my_entry ? byId.get(m.my_entry) : undefined
+  // Só o organizador recebe os níveis. Sem a migração 0002 ainda não dá para mudar.
+  const canRate = m.is_creator && m.entries.some((e) => e.self_stars !== undefined)
   const started = new Date(m.starts_at) <= new Date()
   const closed = new Date(m.pin_expires_at) <= new Date()
   const chosen = open && typeof open === 'object' ? byId.get(open.entry) : undefined
 
   const runDraw = () => act(async () => {
-    const d = drawTeams(playing, m.draw?.teams)
+    const d = drawTeams(playing.map((e) => ({ ...e, stars: e.stars ?? 3 })), m.draw?.teams)
     setSwap({ on: false, first: null })
     await rpc('save_draw', { p_match: m.id, p_teams: d.teams, p_keepers: d.keepers, p_order: d.turn_order })
     document.querySelector('.stage')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -143,7 +146,7 @@ export function MatchPage({ id }: { id: string }) {
             <div className={`sheets n${draw.teams.length}`}>
               {draw.teams.map((t, i) => (
                 <div key={i} className={`team t-${TEAMS[i].key}`}>
-                  <h3>{TEAMS[i].name}<span>{t.reduce((s, x) => s + (byId.get(x)?.stars ?? 0), 0)} <i aria-label="estrelas">★</i></span></h3>
+                  <h3>{TEAMS[i].name}{m.is_creator && <span>{t.reduce((s, x) => s + (byId.get(x)?.stars ?? 0), 0)} <i aria-label="estrelas">★</i></span>}</h3>
                   <ul>{[...t].sort((a, b) => rank(a) - rank(b)).map((x) => { const e = byId.get(x)!; return <li key={x}>{e.name}<small>{positionLabel(e.position)}</small></li> })}</ul>
                 </div>
               ))}
@@ -199,6 +202,12 @@ export function MatchPage({ id }: { id: string }) {
               <button className="btn dark" onClick={() => setOpen('invite')}>Chamar o grupo</button>
               <button className="btn dark" onClick={() => setOpen('add')}>Adicionar jogadores</button>
             </div>
+            {canRate && (
+              <>
+                <button className="btn line" onClick={() => setOpen('levels')}>Ajustar níveis</button>
+                <p className="hint">O sorteio usa o nível que você der. Só você vê.</p>
+              </>
+            )}
             {!!m.total_cents && <p className="hint">Campo: {money(m.total_cents)}. Só você vê esse valor por enquanto.</p>}
           </section>
         )}
@@ -220,6 +229,13 @@ export function MatchPage({ id }: { id: string }) {
       </footer>
 
       {open === 'add' && <AddPeople matchId={m.id} entries={m.entries} onClose={() => setOpen(null)} onDone={load} />}
+      {open === 'levels' && (
+        <Sheet title="Nível de cada um" onClose={() => setOpen(null)}>
+          <p className="hint">Vale no próximo sorteio e fica de sugestão nas suas próximas partidas. Só você vê.</p>
+          <div className="levels">{m.entries.map((e) => <Level key={e.id} matchId={m.id} entry={e} onSaved={load} />)}</div>
+          <button className="btn go" onClick={() => setOpen(null)}>Pronto</button>
+        </Sheet>
+      )}
       {open === 'invite' && (
         <Sheet title="Chamar o grupo" onClose={() => setOpen(null)}>
           <pre className="quote">{inviteText(m, location.origin)}</pre>
@@ -247,8 +263,9 @@ export function MatchPage({ id }: { id: string }) {
         <Sheet title={chosen.name} onClose={() => setOpen(null)}>
           <div className="person">
             <Disc name={chosen.name} photo={photo(chosen)} tint="red" keeper={chosen.position === 'goleiro'} />
-            <div><Stars value={chosen.stars} /><p>{positionLabel(chosen.position)}</p><p className="hint">{chosen.guest ? 'Convidado, sem cadastro' : `@${chosen.username}`}</p></div>
+            <div>{!canRate && chosen.stars !== null && <Stars value={chosen.stars} />}<p>{positionLabel(chosen.position)}</p><p className="hint">{chosen.guest ? 'Convidado, sem cadastro' : `@${chosen.username}`}</p></div>
           </div>
+          {canRate && <Level matchId={m.id} entry={chosen} label="Nível" onSaved={load} />}
           {chosen.phone && <p>Telefone: <a href={`tel:+55${chosen.phone}`}>{phoneMask(chosen.phone)}</a></p>}
           {m.is_creator && (
             <button className="btn line danger" disabled={busy} onClick={async () => { if (await act(() => rpc('remove_entry', { p_match: m.id, p_entry: chosen.id }), `${chosen.name} saiu da lista.`)) setOpen(null) }}>Tirar da lista</button>

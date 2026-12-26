@@ -257,3 +257,11 @@ svg path { vector-effect: non-scaling-stroke; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .hero-foot em.ok { background: var(--mint); color: var(--ink); }
+
+.level-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.level-row > span { display: grid; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.levels .level-row { padding: 6px 0; border-top: 1px solid var(--ash); }
+.star-picker.level { flex: none; }
+.star-picker.level div { margin: 0; }
+.star-picker.level label { padding: 9px 4px; }
+.star-picker.level svg { width: 28px; }

@@ -6,7 +6,8 @@ App para organizar o futebol entre amigos: quem vai, quem espera e times parelho
 
 ## O que já faz
 
-- **Cadastro com login** por usuário, telefone ou e-mail. Cada jogador tem foto, nível de 1 a 5 estrelas e posição.
+- **Cadastro com login** por usuário, telefone ou e-mail. Cada jogador tem foto, posição e uma sugestão de nível de 1 a 5 estrelas.
+- **Nível decidido por quem organiza**, visível só para ele e lembrado nas próximas partidas.
 - **Partida com PIN**, que vale até o fim do dia seguinte ao jogo. O link do convite já leva o PIN.
 - **Lista de espera automática.** Jogam 12 (2 times de 5+1), 14 (2 de 6+1) ou 20 (3 de 6 e 2 goleiros), por ordem de confirmação. Se alguém sai dos 20, quem organiza escolhe entre cair para 14 ou manter 3 times.
 - **Sorteio equilibrado** por estrelas e posição, com troca manual e novo sorteio.
@@ -31,7 +32,7 @@ npm run build
 
 ## Pôr no ar (planos grátis)
 
-1. Crie um projeto no [Supabase](https://supabase.com) e rode `supabase/migrations/0001_init.sql` no SQL Editor.
+1. Crie um projeto no [Supabase](https://supabase.com) e rode os arquivos de `supabase/migrations`, em ordem, no SQL Editor.
 2. Em **Authentication**, desligue o cadastro público de novos usuários. O cadastro passa só por `api/signup`.
 3. Importe este repositório na [Vercel](https://vercel.com) e preencha as variáveis de `.env.example`.
 

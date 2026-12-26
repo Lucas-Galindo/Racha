@@ -38,7 +38,10 @@ export interface Entry {
   guest: boolean
   name: string
   username: string | null
-  stars: number
+  /** Nível nesta partida. Só quem organiza recebe. */
+  stars: number | null
+  /** Estrelas do cadastro. Null para convidado e undefined em banco sem a migração 0002. */
+  self_stars?: number | null
   position: Position
   photo_version: number
   playing: boolean

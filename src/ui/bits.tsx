@@ -38,11 +38,28 @@ export function StarPicker({ value, onChange }: { value: number; onChange: (n: n
           </label>
         ))}
       </div>
-      <p className="hint">{LEVELS[value]}</p>
+      <p className="hint">{LEVELS[value]}. Quem organiza pode ajustar na partida.</p>
     </fieldset>
   )
 }
-const LEVELS = ['Toque numa estrela. O sorteio usa isso para equilibrar.', 'Estou começando', 'Jogo de vez em quando', 'Dou conta do recado', 'Jogo bem', 'Desequilibro']
+/** Estrelas compactas para o organizador dar o nível de alguém. */
+export function LevelPicker({ name, value, onChange }: { name: string; value: number; onChange: (n: number) => void }) {
+  const id = useId()
+  return (
+    <div className="star-picker level" role="radiogroup" aria-label={`Nível de ${name}`}>
+      <div>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <label key={n}>
+            <input type="radio" name={id} checked={value === n} onChange={() => onChange(n)} aria-label={`${n} de 5`} />
+            <Star on={n <= value} />
+          </label>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const LEVELS = ['Toque numa estrela', 'Estou começando', 'Jogo de vez em quando', 'Dou conta do recado', 'Jogo bem', 'Desequilibro']
 
 /* A posição se escolhe tocando na região do campo. */
 export function PositionPicker({ value, onChange }: { value: Position | ''; onChange: (p: Position) => void }) {

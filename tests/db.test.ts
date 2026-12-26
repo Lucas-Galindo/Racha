@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { call, setup } from '../src/lib/pg'
+import init from '../supabase/migrations/0001_init.sql?raw'
+import { call, setup, SUPABASE_STUB, upgrade } from '../src/lib/pg'
 import type { Match, MatchSummary } from '../src/lib/types'
 
 let db: PGlite
@@ -198,4 +199,57 @@ it('segura cadastro em massa do mesmo endereço', async () => {
   const ok: boolean[] = []
   for (let i = 0; i < 21; i++) ok.push(await call(db, null, 'signup_allowed', { p_ip: '10.0.0.1' }, 'service_role'))
   expect([ok[19], ok[20]]).toEqual([true, false])
+})
+
+describe('nível dado por quem organiza', () => {
+  const rate = (match: string, entry: string, stars: number, u = users[0]) => call(db, u, 'set_level', { p_match: match, p_entry: entry, p_stars: stars })
+  const of = (m: Match, u: string) => m.entries.find((e) => e.player_id === u)!
+
+  it('vale na partida, fica de sugestão e não muda o cadastro nem outros organizadores', async () => {
+    const [a, booked] = [await newMatch(), await newMatch()]
+    await join(a.id, a.m.pin!, 1, 5)
+    await join(booked.id, booked.m.pin!, 1, 5)
+    expect(of(await get(a.id), users[4]).stars).toBe(5)
+    await rate(a.id, of(await get(a.id), users[4]).id, 3)
+    expect(of(await get(a.id), users[4])).toMatchObject({ stars: 3, self_stars: 5 })
+    expect(of(await get(booked.id), users[4]).stars).toBe(3) // já marcada e ainda sem nota
+    const next = await newMatch()
+    await join(next.id, next.m.pin!, 4, 5)
+    expect(of(await get(next.id), users[4]).stars).toBe(3)
+    await rate(next.id, of(await get(next.id), users[4]).id, 2)
+    expect(of(await get(a.id), users[4]).stars).toBe(3) // nota já dada em outra partida não muda
+    expect((await call<{ stars: number }>(db, users[4], 'me')).stars).toBe(5)
+    const other = await newMatch(users[1])
+    await join(other.id, other.m.pin!, 4, 5)
+    expect(of(await get(other.id, users[1]), users[4]).stars).toBe(5)
+    const found = async (u: string) => (await call<{ candidates: { stars: number }[] }[]>(db, u, 'match_names', { p_names: ['jogador_4'] }))[0].candidates[0].stars
+    expect([await found(users[0]), await found(users[1])]).toEqual([2, 5])
+  })
+  it('jogador não vê nem muda nível', async () => {
+    const { id, m } = await newMatch()
+    await join(id, m.pin!, 1, 3)
+    await call(db, users[0], 'add_entries', { p_match: id, p_people: [{ name: 'Convidado', stars: 4, position: 'livre' }] })
+    const seen = await get(id, users[1])
+    expect(seen.entries.map((e) => [e.stars, e.self_stars])).toEqual([[null, null], [null, null], [null, null]])
+    await expect(rate(id, seen.entries[0].id, 1, users[1])).rejects.toThrow(/criou/)
+    await expect(rate(id, seen.entries[0].id, 6)).rejects.toThrow(/check/)
+    await rate(id, seen.entries[2].id, 1)
+    expect((await get(id)).entries[2].stars).toBe(1)
+  })
+  it('a migração 0002 preserva um banco que já está em uso', async () => {
+    const old = new PGlite()
+    await old.exec(SUPABASE_STUB)
+    await old.exec(init)
+    const u = (await old.query<{ id: string }>('insert into auth.users (email, raw_user_meta_data) values ($1, $2) returning id',
+      ['a@x.invalid', { full_name: 'Ana Teste', username: 'ana', phone: '18990001111', stars: 4, position: 'meio' }])).rows[0].id
+    const id = await call<string>(old, u, 'create_match', { p_place: 'Arena', p_field: '', p_starts_at: iso(48), p_duration: 60, p_total_cents: 0, p_pix: '' })
+    await call(old, u, 'join_match', { p_match: id })
+    const before = await call<Match>(old, u, 'get_match', { p_match: id })
+    expect(before.entries[0].self_stars).toBeUndefined() // o site novo usa isto para esconder o ajuste
+    await upgrade(old)
+    await upgrade(old)
+    const after = await call<Match>(old, u, 'get_match', { p_match: id })
+    expect(after.entries).toEqual([{ ...before.entries[0], self_stars: 4 }])
+    await expect(call(old, null, 'set_level', { p_match: id, p_entry: after.entries[0].id, p_stars: 1 })).rejects.toThrow(/permission denied/)
+  })
 })
