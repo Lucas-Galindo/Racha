@@ -27,3 +27,26 @@ export function explainList(confirmed: number, playing: number): string {
   const tail = `${verb} ${missing} para ${goal}.`
   return waiting ? `${waiting} na espera. ${tail}` : `2 times fechados. ${tail}`
 }
+
+/** O que vale além do tempo e dos gols. O anfitrião pode reescrever em cada partida. */
+export const HOUSE_RULES = [
+  'Chegue no horário previsto.',
+  'Se for faltar, avise com 1 dia de antecedência, se possível.',
+  'Se a rodada terminar empatada, a equipe que estava fora de campo entra no lugar da que já jogou mais de 1 vez na mesma rodada de 3.',
+  'A equipe vencedora permanece em campo, respeitando o limite de 3 partidas consecutivas.',
+  'Escanteio: cobrado com as mãos, como um lateral.',
+  'Lateral: cobrado com os pés.',
+].join('\n')
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** As linhas de tempo e gols saem da configuração da partida, para o texto nunca contradizer o placar. */
+export function allRules(goals: number, minutes: number, house: string | null): string[] {
+  return [
+    `Cada rodada dura no máximo ${plural(minutes, 'minuto')} ou ${plural(goals, 'gol')}, o que acontecer primeiro.`,
+    `A equipe que chegar a ${plural(goals, 'gol')} primeiro vence na hora.`,
+    `Se o tempo acabar antes, vence quem estiver na frente no placar.`,
+    ...(house ?? HOUSE_RULES).split('\n').map((l) => l.trim()).filter(Boolean),
+    'Quem tem vaga e sai da lista a menos de 2 horas do jogo fica de fora da próxima partida deste anfitrião.',
+  ]
+}

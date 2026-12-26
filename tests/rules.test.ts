@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { cost, drawTeams, similarity, type DrawPlayer } from '../src/lib/draw'
 import { dateMask, fromInput, labels, parseDate, parseMoney, phoneMask, toInput, when } from '../src/lib/format'
 import { keepersFor } from '../src/lib/keepers'
-import { explainList } from '../src/lib/rules'
+import { makePdf } from '../src/lib/pdf'
+import { balance, bests, clock, elapsed, standings, teamStat } from '../src/lib/results'
+import { allRules, explainList } from '../src/lib/rules'
 import type { Draw, Entry, Match, Position } from '../src/lib/types'
 import { parseList, teamsText } from '../src/lib/whatsapp'
 
@@ -142,5 +144,41 @@ describe('data e hora do Brasil', () => {
     expect(['0', '0201', '02012027', '02/01/2027'].map(dateMask)).toEqual(['0', '02/01', '02/01/2027', '02/01/2027'])
     expect(['02/01/2027', '02/01/27', '29/02/2028', '31/02/2027', '13/13/2027', '02/01'].map(parseDate))
       .toEqual(['2027-01-02', '2027-01-02', '2028-02-29', null, null, null])
+  })
+})
+
+describe('resultados', () => {
+  const round = (a: number, b: number, score_a: number, score_b: number, ended = true) =>
+    ({ id: `${Math.random()}`, draw_id: 'd', a, b, score_a, score_b, ended, keepers: [], elapsed_ms: 60000, running_since: null })
+  const none = { goals: null, assists: null, dribbles: null, passes: null, intercepts: null, steals: null, fixed: [] }
+  const m = {
+    rounds: [round(0, 1, 3, 1), round(0, 2, 1, 1), round(1, 2, 0, 2), round(0, 1, 9, 0, false)],
+    lineups: { d: [['x'], ['y'], ['z']] },
+    entries: ['x', 'y', 'z'].map((id) => ({ id, name: id })),
+    stats: { x: { ...none, goals: 2, dribbles: 8 }, y: { ...none, goals: 2, dribbles: 5 } },
+  } as unknown as Match
+  it('soma saldo só das rodadas encerradas', () => {
+    expect(standings(m).map((r) => [r.team, r.wins, r.draws, r.losses, balance(r)])).toEqual([
+      [0, 1, 1, 0, '+2'], [2, 1, 1, 0, '+2'], [1, 0, 0, 2, '-4']])
+  })
+  it('mostra empatados e ignora o que ninguém preencheu', () => {
+    expect(bests(m).map((b) => [b.id, b.value, b.who.map((e) => e.id)])).toEqual([['goals', 2, ['x', 'y']], ['dribbles', 8, ['x']]])
+    expect([teamStat(m, ['x', 'y'], 'goals'), teamStat(m, ['x', 'y'], 'dribbles'), teamStat(m, ['z'], 'goals')]).toEqual([4, 6.5, null])
+  })
+  it('conta o tempo pelo relógio do servidor', () => {
+    const r = { ...round(0, 1, 0, 0), running_since: '2027-01-01T00:00:00Z' }
+    expect(elapsed(r, 5000, Date.parse('2027-01-01T00:00:30Z'))).toBe(95000)
+    expect(clock(95000)).toBe('1:35')
+  })
+  it('as regras acompanham a configuração da partida', () => {
+    expect(allRules(1, 10, 'Só uma.\n\n')).toEqual([expect.stringContaining('10 minutos ou 1 gol,'), expect.stringContaining('1 gol primeiro'), expect.any(String), 'Só uma.', expect.stringContaining('2 horas')])
+  })
+  it('o índice do PDF aponta para cada objeto', async () => {
+    const pdf = new TextDecoder('latin1').decode(await makePdf([1, 2].map(() => ({ jpeg: new Uint8Array([255, 216, 0, 200]), width: 1, height: 1 }))).arrayBuffer())
+    const start = Number(pdf.match(/startxref\n(\d+)/)![1])
+    expect(pdf.slice(start, start + 4)).toBe('xref')
+    const at = [...pdf.slice(start).matchAll(/(\d{10}) 00000 n/g)].map((x) => Number(x[1]))
+    expect(at).toHaveLength(8)
+    at.forEach((o, i) => expect(pdf.slice(o).startsWith(`${i + 1} 0 obj`)).toBe(true))
   })
 })

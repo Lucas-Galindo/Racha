@@ -5,6 +5,8 @@ import type { Me } from './lib/types'
 import { Toaster } from './ui/bits'
 import { EnterPin } from './ui/EnterPin'
 import { Home } from './ui/Home'
+import { DataPage } from './ui/DataPage'
+import { LivePage } from './ui/LivePage'
 import { Login } from './ui/Login'
 import { MatchForm } from './ui/MatchForm'
 import { MatchPage } from './ui/MatchPage'
@@ -71,6 +73,8 @@ export function App() {
         <Route path="/entrar" component={EnterPin} />
         <Route path="/nova">{() => <MatchForm />}</Route>
         <Route path="/partida/:id/editar">{(p) => <MatchForm id={p.id} />}</Route>
+        <Route path="/partida/:id/ao-vivo">{(p) => <LivePage key={p.id} id={p.id} />}</Route>
+        <Route path="/partida/:id/dados">{(p) => <DataPage key={p.id} id={p.id} />}</Route>
         <Route path="/partida/:id">{(p) => <MatchPage key={p.id} id={p.id} />}</Route>
         <Route path="/perfil" component={Profile} />
         <Route><Redirect to="/" replace /></Route>

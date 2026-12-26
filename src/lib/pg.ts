@@ -1,6 +1,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import init from '../../supabase/migrations/0001_init.sql?raw'
 import levels from '../../supabase/migrations/0002_nivel_do_organizador.sql?raw'
+import live from '../../supabase/migrations/0003_jogo_ao_vivo.sql?raw'
 
 /** O mínimo do Supabase que a migração usa: papéis, auth.users e auth.uid(). */
 export const SUPABASE_STUB = `
@@ -24,8 +25,10 @@ export async function setup(db: PGlite) {
 
 /** Aplica o que faltar em um banco criado por uma versão anterior do app. */
 export async function upgrade(db: PGlite) {
-  const r = await db.query<{ done: boolean }>(`select to_regclass('app.ratings') is not null as done`)
-  if (!r.rows[0].done) await db.exec(levels)
+  for (const [table, sql] of [['app.ratings', levels], ['app.rounds', live]]) {
+    const r = await db.query<{ done: boolean }>('select to_regclass($1) is not null as done', [table])
+    if (!r.rows[0].done) await db.exec(sql)
+  }
 }
 
 export type Role = 'anon' | 'authenticated' | 'service_role'

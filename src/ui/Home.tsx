@@ -9,7 +9,7 @@ import { PinForm } from './EnterPin'
 import { usePhotos } from './photos'
 import { useSession } from './session'
 
-const over = (m: MatchSummary) => new Date(m.starts_at).getTime() + m.duration_min * 60e3 < Date.now()
+const over = (m: MatchSummary) => m.finished || new Date(m.starts_at).getTime() + m.duration_min * 60e3 < Date.now()
 
 export function Home() {
   const { me } = useSession()
@@ -21,13 +21,15 @@ export function Home() {
 
   const coming = list?.filter((m) => !over(m)) ?? []
   const past = (list?.filter(over) ?? []).reverse()
-  const [first, ...rest] = coming
+  const first = coming.find((m) => !m.cancelled)
+  const rest = coming.filter((m) => m !== first)
 
   return (
     <main className="home">
       <header className="home-top">
         <Wordmark />
-        <Link href="/perfil" className="me" aria-label="Meu perfil">
+        <Link href="/perfil" className="to-me">
+          Meu perfil
           <Disc name={me.full_name} photo={photoOf({ player_id: me.id, photo_version: me.photo_version })} tint="red" keeper={me.position === 'goleiro'} />
         </Link>
       </header>
@@ -77,9 +79,9 @@ function Rows({ title, list }: { title: string; list: MatchSummary[] }) {
       {list.map((m) => {
         const w = when(m.starts_at)
         return (
-          <Link key={m.id} href={`/partida/${m.id}`}>
+          <Link key={m.id} href={`/partida/${m.id}`} className={m.cancelled ? 'off' : ''}>
             <b>{w.day}</b>
-            <span><strong>{m.place}</strong><small>{w.weekday}, {w.time}{m.is_creator ? ', você organiza' : ''}</small></span>
+            <span><strong>{m.place}</strong><small>{m.cancelled ? 'Cancelada, ' : ''}{w.weekday}, {w.time}{m.is_creator ? ', você organiza' : ''}</small></span>
             <i>{m.confirmed}</i>
           </Link>
         )

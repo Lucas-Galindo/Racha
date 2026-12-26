@@ -2,6 +2,7 @@ import type { Position } from './types'
 
 export interface DrawPlayer {
   id: string
+  /** Pode ter casas decimais: o nível calculado anda aos poucos. */
   stars: number
   position: Position
 }
@@ -41,8 +42,8 @@ export function cost(teams: DrawPlayer[][]): number {
   return (
     1000 * over(count((p) => p.position === 'goleiro')) +
     10 * spread(strength) +
-    6 * over(count((p) => p.stars === 5)) +
-    3 * over(count((p) => p.stars === 1)) +
+    6 * over(count((p) => p.stars >= 4.5)) +
+    3 * over(count((p) => p.stars <= 1.5)) +
     FIELD.reduce((s, pos) => s + 4 * over(count((p) => p.position === pos)), 0)
   )
 }

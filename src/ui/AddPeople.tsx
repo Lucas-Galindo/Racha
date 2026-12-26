@@ -16,8 +16,8 @@ function guess(candidates: Candidate[]): Choice | null {
   return one && { kind: 'player', who: one }
 }
 
-export function AddPeople({ matchId, entries, onClose, onDone }: {
-  matchId: string; entries: Entry[]; onClose: () => void; onDone: () => Promise<void>
+export function AddPeople({ matchId, entries, banned, onClose, onDone }: {
+  matchId: string; entries: Entry[]; /** Quem cumpre gancho nesta partida. */ banned: string[]; onClose: () => void; onDone: () => Promise<void>
 }) {
   const [text, setText] = useState('')
   const [rows, setRows] = useState<Row[] | null>(null)
@@ -50,7 +50,7 @@ export function AddPeople({ matchId, entries, onClose, onDone }: {
   const used = new Map<string, number>()
   rows?.forEach((r, i) => { if (r.choice?.kind === 'player' && !used.has(r.choice.who.id)) used.set(r.choice.who.id, i) })
   const repeated = (r: Row, i: number) =>
-    r.choice?.kind === 'player' && (inMatch.has(r.choice.who.id) || used.get(r.choice.who.id) !== i)
+    r.choice?.kind === 'player' && (inMatch.has(r.choice.who.id) || banned.includes(r.choice.who.id) || used.get(r.choice.who.id) !== i)
   const pending = rows?.filter((r) => !r.choice).length ?? 0
   const ready = rows?.filter((r, i) => r.choice && r.choice.kind !== 'skip' && !repeated(r, i)) ?? []
 
@@ -92,7 +92,7 @@ export function AddPeople({ matchId, entries, onClose, onDone }: {
               </div>
               {c?.kind === 'player' && (
                 <p className="found"><Disc name={c.who.name} tint="plain" />
-                  <span>{c.who.name}<small>{repeated(r, i) ? 'Já está na lista' : `@${c.who.username}`}</small></span></p>
+                  <span>{c.who.name}<small>{banned.includes(c.who.id) ? 'Está de gancho e fica de fora' : repeated(r, i) ? 'Já está na lista' : `@${c.who.username}`}</small></span></p>
               )}
               {c?.kind === 'skip' && <p className="hint">Fica de fora.</p>}
               {c?.kind === 'guest' && (

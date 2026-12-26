@@ -62,9 +62,33 @@ async function seed(db: PGlite) {
   const big = await make(ids[0], 'Arena Beira-Rio', '3', next(6, 17), 90, 36000, 21)
   await make(ids[0], 'Society do Parque', '1', next(3, 20), 60, 24000, 13)
   await make(ids[1], 'Quadra da Vila', '', next(6, 9, 1), 60, 18000, 9)
-  const m = await call<Match>(db, ids[0], 'get_match', { p_match: big })
-  const d = drawTeams(m.entries.filter((e) => e.playing).map((e) => ({ ...e, stars: e.stars ?? 3 })))
-  await call(db, ids[0], 'save_draw', { p_match: big, p_teams: d.teams, p_keepers: d.keepers, p_order: d.turn_order })
+  const draw = async (id: string) => {
+    const m = await call<Match>(db, ids[0], 'get_match', { p_match: id })
+    const d = drawTeams(m.entries.filter((e) => e.playing).map((e) => ({ ...e, stars: e.level ?? 3 })))
+    await call(db, ids[0], 'save_draw', { p_match: id, p_teams: d.teams, p_keepers: d.keepers, p_order: d.turn_order })
+    return (await call<Match>(db, ids[0], 'get_match', { p_match: id })).entries.filter((e) => e.playing)
+  }
+  await draw(big)
+  const soon = (min: number) => new Date(Date.now() + min * 60e3).toISOString()
+  await draw(await make(ids[0], 'Campo do Lago', '2', soon(40), 60, 24000, 14))
+
+  // Dois jogos de ontem, já com placar e números, para mostrar os dados e o comprovante.
+  const played = async (place: string, n: number, hoursAgo: number, rounds: number[][]) => {
+    const id = await make(ids[0], place, '', soon(30), 60, 24000, n)
+    const list = await draw(id)
+    await db.query('update app.matches set starts_at = $1 where id = $2', [soon(-60 * hoursAgo), id])
+    for (const [p_a, p_b, p_score_a, p_score_b] of rounds)
+      await call(db, ids[0], 'add_round', { p_match: id, p_a, p_b, p_score_a, p_score_b })
+    await db.query('update app.rounds set elapsed_ms = 180000 + (seq % 5) * 47000 where match_id = $1', [id])
+    for (const [i, e] of list.entries()) {
+      const g = (k: number) => 4 + ((i * 7 + k * 5) % 6)
+      await call(db, e.player_id, 'save_stats', { p_match: id, p_entry: e.id, p_stats: {
+        goals: [2, 0, 1, 0, 0, 3, 0][i % 7], assists: [0, 1, 0, 2, 0, 1][i % 6],
+        dribbles: g(1), passes: g(2), intercepts: g(3), steals: g(4) } })
+    }
+  }
+  await played('Arena Beira-Rio', 20, 3, [[0, 1, 3, 1], [0, 2, 1, 1], [1, 2, 0, 3], [0, 2, 2, 1], [0, 1, 0, 0], [1, 2, 3, 2]])
+  await played('Quadra da Vila', 14, 5, [[0, 1, 3, 2], [0, 1, 1, 1], [0, 1, 0, 3]])
 }
 
 async function open(): Promise<PGlite> {

@@ -84,10 +84,10 @@ describe('acesso', () => {
     await join(id, m.pin!, 1, 3)
     const e = (await get(id)).entries[1].id
     const u = users[1]
-    await expect(call(db, u, 'remove_entry', { p_match: id, p_entry: e })).rejects.toThrow(/criou/)
-    await expect(call(db, u, 'add_entries', { p_match: id, p_people: [] })).rejects.toThrow(/criou/)
-    await expect(call(db, u, 'save_draw', { p_match: id, p_teams: [], p_keepers: [], p_order: [] })).rejects.toThrow(/criou/)
-    await expect(call(db, u, 'choose_three', { p_match: id, p_keep: true })).rejects.toThrow(/criou/)
+    await expect(call(db, u, 'remove_entry', { p_match: id, p_entry: e })).rejects.toThrow(/organiza/)
+    await expect(call(db, u, 'add_entries', { p_match: id, p_people: [] })).rejects.toThrow(/organiza/)
+    await expect(call(db, u, 'save_draw', { p_match: id, p_teams: [], p_keepers: [], p_order: [] })).rejects.toThrow(/organiza/)
+    await expect(call(db, u, 'choose_three', { p_match: id, p_keep: true })).rejects.toThrow(/organiza/)
   })
   it('trava o PIN depois de 10 erros', async () => {
     let r: { blocked: boolean } = { blocked: false }
@@ -231,12 +231,12 @@ describe('nível dado por quem organiza', () => {
     await call(db, users[0], 'add_entries', { p_match: id, p_people: [{ name: 'Convidado', stars: 4, position: 'livre' }] })
     const seen = await get(id, users[1])
     expect(seen.entries.map((e) => [e.stars, e.self_stars])).toEqual([[null, null], [null, null], [null, null]])
-    await expect(rate(id, seen.entries[0].id, 1, users[1])).rejects.toThrow(/criou/)
+    await expect(rate(id, seen.entries[0].id, 1, users[1])).rejects.toThrow(/organiza/)
     await expect(rate(id, seen.entries[0].id, 6)).rejects.toThrow(/check/)
     await rate(id, seen.entries[2].id, 1)
     expect((await get(id)).entries[2].stars).toBe(1)
   })
-  it('a migração 0002 preserva um banco que já está em uso', async () => {
+  it('as migrações novas preservam um banco que já está em uso', async () => {
     const old = new PGlite()
     await old.exec(SUPABASE_STUB)
     await old.exec(init)
@@ -249,7 +249,190 @@ describe('nível dado por quem organiza', () => {
     await upgrade(old)
     await upgrade(old)
     const after = await call<Match>(old, u, 'get_match', { p_match: id })
-    expect(after.entries).toEqual([{ ...before.entries[0], self_stars: 4 }])
+    expect(after.entries).toEqual([{ ...before.entries[0], self_stars: 4, level: 4, auto: 4, manual: false }])
     await expect(call(old, null, 'set_level', { p_match: id, p_entry: after.entries[0].id, p_stars: 1 })).rejects.toThrow(/permission denied/)
+  })
+})
+
+describe('jogo ao vivo', () => {
+  /** Partida com `n` pessoas, times na ordem da lista e início em `h` horas. */
+  async function game(n: number, h = 0.5, owner = users[0]) {
+    const { id, m } = await newMatch(owner, h)
+    await join(id, m.pin!, 0, n)
+    const e = (await get(id, owner)).entries.map((x) => x.id)
+    const size = n === 20 ? 6 : n / 2
+    const teams = n === 20 ? [e.slice(0, 6), e.slice(6, 12), e.slice(12, 18)] : [e.slice(0, size), e.slice(size)]
+    await call(db, owner, 'save_draw', { p_match: id, p_teams: teams, p_keepers: n === 20 ? e.slice(18) : [], p_order: e })
+    return { id, e }
+  }
+  const start = (id: string, a = 0, b = 1, u = users[0]) => call(db, u, 'start_round', { p_match: id, p_a: a, p_b: b, p_keepers: [], p_turns: [] })
+  const goal = (id: string, r: string, a: number, b: number, u = users[0]) => call(db, u, 'add_goal', { p_match: id, p_round: r, p_a: a, p_b: b })
+  const clock = (id: string, p_action: string) => call(db, users[0], 'round_clock', { p_match: id, p_action })
+  const past = (id: string, h: number) => db.query('update app.matches set starts_at = $1 where id = $2', [iso(-h), id])
+
+  it('acaba no limite de gols, pausa, desfaz e guarda os times de cada rodada', async () => {
+    const { id, e } = await game(20)
+    await call(db, users[0], 'start_round', { p_match: id, p_a: 0, p_b: 1, p_keepers: [e[18], e[12]], p_turns: [e[12]] })
+    await expect(start(id)).rejects.toThrow(/Encerre/)
+    let x = await get(id)
+    expect(x.draw!.goal_turns).toEqual({ [e[12]]: 1 })
+    const r = x.rounds![0]
+    await expect(call(db, users[1], 'leave_match', { p_match: id, p_late: true })).rejects.toThrow(/começou/)
+    await expect(goal(id, r.id, 1, 0, users[1])).rejects.toThrow(/organiza/)
+    await call(db, users[0], 'set_rules', { p_match: id, p_goals: 2, p_minutes: 7, p_rules: ' ' })
+    await goal(id, r.id, 1, 0)
+    await clock(id, 'pause')
+    expect((await get(id)).rounds![0]).toMatchObject({ running_since: null, ended: false })
+    await clock(id, 'resume')
+    await goal(id, r.id, 1, 0)
+    expect((await get(id)).rounds![0]).toMatchObject({ score_a: 2, score_b: 0, ended: true, running_since: null })
+    await clock(id, 'reopen')
+    await goal(id, r.id, -1, 0)
+    expect((await get(id)).rounds![0]).toMatchObject({ score_a: 1, ended: false })
+    await expect(call(db, users[0], 'swap_players', { p_match: id, p_a: e[0], p_b: e[6] })).rejects.toThrow(/Espere/)
+    await clock(id, 'end')
+    await call(db, users[0], 'swap_players', { p_match: id, p_a: e[0], p_b: e[6] })
+    x = await get(id)
+    expect(x.lineups![r.draw_id][0]).toContain(e[0])
+    expect(x.draw!.teams[0]).toContain(e[6])
+    await expect(call(db, users[0], 'remove_entry', { p_match: id, p_entry: e[0] })).rejects.toThrow(/rodada/)
+    expect((await call<{ rounds: unknown[] }>(db, users[1], 'live', { p_match: id })).rounds).toHaveLength(1)
+    await expect(call(db, users[21], 'live', { p_match: id })).rejects.toThrow(/PIN/)
+    await call(db, users[0], 'finish_match', { p_match: id, p_done: true })
+    await expect(start(id)).rejects.toThrow(/encerrado/)
+    await expect(call(db, users[20], 'enter_pin', { p_pin: x.pin }).then(() => call(db, users[20], 'join_match', { p_match: id }))).rejects.toThrow(/terminou/)
+  })
+
+  it('só abre 1 hora antes e deixa lançar rodada depois', async () => {
+    const { id } = await game(12, 5)
+    await expect(start(id)).rejects.toThrow(/1 hora antes/)
+    await past(id, 3)
+    await call(db, users[0], 'add_round', { p_match: id, p_a: 0, p_b: 1, p_score_a: 1, p_score_b: 2 })
+    const r = (await get(id)).rounds!
+    expect(r).toMatchObject([{ score_a: 1, score_b: 2, ended: true }])
+    await expect(call(db, users[0], 'add_round', { p_match: id, p_a: 0, p_b: 2, p_score_a: 1, p_score_b: 2 })).rejects.toThrow(/Sorteie/)
+    await call(db, users[0], 'delete_round', { p_match: id, p_round: r[0].id })
+    expect((await get(id)).rounds).toEqual([])
+  })
+
+  it('cada um preenche o seu, e a correção de quem organiza vale mais', async () => {
+    const { id, e } = await game(12)
+    const save = (u: string, entry: string, p_stats: object) => call(db, u, 'save_stats', { p_match: id, p_entry: entry, p_stats })
+    await expect(save(users[1], e[1], { goals: 1 })).rejects.toThrow(/começar/)
+    await start(id)
+    await save(users[1], e[1], { goals: 9 })
+    await expect(save(users[1], e[1], { dribbles: 7 })).rejects.toThrow(/fim do jogo/)
+    await expect(save(users[1], e[2], { goals: 1 })).rejects.toThrow(/seus/)
+    await call(db, users[0], 'finish_match', { p_match: id, p_done: true })
+    await save(users[1], e[1], { dribbles: 7, assists: 2 })
+    await expect(save(users[1], e[1], { dribbles: 11 })).rejects.toThrow(/check/)
+    await save(users[0], e[1], { goals: 2 })
+    await save(users[1], e[1], { goals: 9 })
+    expect((await get(id, users[2])).stats![e[1]]).toMatchObject({ goals: 2, assists: 2, dribbles: 7, passes: null, fixed: ['goals'] })
+    await save(users[0], e[1], { goals: null })
+    expect((await get(id)).stats![e[1]]).toMatchObject({ goals: 9, fixed: [] })
+    await past(id, 72)
+    await expect(save(users[1], e[1], { goals: 3 })).rejects.toThrow(/prazo/)
+    await save(users[0], e[1], { goals: 3 })
+  })
+
+  it('o nível cai aos poucos com derrotas, sobe com vitórias e respeita o ajuste', async () => {
+    const boss = await signup(40)
+    const level = async (id: string, u: string) => (await get(id, boss)).entries.find((x) => x.player_id === u)!
+    const next = await newMatch(boss, 50)
+    await join(next.id, next.m.pin!, 0, 12)
+    const before = [await level(next.id, users[1]), await level(next.id, users[7])] // 2 e 3 estrelas no cadastro
+    expect(before.map((x) => x.self_stars)).toEqual([2, 3])
+    for (let i = 0; i < 4; i++) {
+      const { id } = await game(12, 0.5, boss)
+      for (let k = 0; k < 3; k++)
+        await call(db, boss, 'add_round', { p_match: id, p_a: 0, p_b: 1, p_score_a: 2, p_score_b: 0 })
+      await past(id, 300 - i * 24)
+    }
+    const [won, lost] = [await level(next.id, users[1]), await level(next.id, users[7])]
+    expect(won.auto! - before[0].auto!).toBeCloseTo(0.96, 1)
+    expect(lost.auto! - before[1].auto!).toBeCloseTo(-0.96, 1)
+    expect(lost).toMatchObject({ stars: Math.round(lost.level!), self_stars: 3, manual: false })
+    await call(db, boss, 'set_level', { p_match: next.id, p_entry: lost.id, p_stars: 5 })
+    expect(await level(next.id, users[7])).toMatchObject({ level: 5, manual: true, auto: 5 })
+    await call(db, boss, 'set_level', { p_match: next.id, p_entry: lost.id, p_stars: null })
+    expect(await level(next.id, users[7])).toMatchObject({ level: lost.level, manual: false })
+    expect((await get(next.id, users[1])).entries.every((x) => x.level === null && x.auto === null && x.manual === null)).toBe(true)
+  })
+})
+
+describe('gancho', () => {
+  const leave = (id: string, u: string, late = false) => call(db, u, 'leave_match', late ? { p_match: id, p_late: true } : { p_match: id })
+  it('suspende só quem tinha vaga e saiu a menos de 2 horas, por um jogo do mesmo organizador', async () => {
+    const boss = await signup(41)
+    const soon = await newMatch(boss, 1.5)
+    const one = await newMatch(boss, 30)
+    const two = await newMatch(boss, 60)
+    const elsewhere = await newMatch(users[0], 30)
+    await join(soon.id, soon.m.pin!, 1, 14) // 13 na lista: o último espera
+    await call(db, boss, 'add_entries', { p_match: one.id, p_people: [{ player_id: users[2] }] })
+    await leave(soon.id, users[13])
+    expect((await get(soon.id, boss)).suspensions).toEqual([])
+    await expect(leave(soon.id, users[2])).rejects.toThrow(/gancho/)
+    await leave(soon.id, users[2], true)
+    expect((await get(soon.id, boss)).suspensions).toMatchObject([{ player_id: users[2], here: false }])
+    const seen = await get(one.id, boss)
+    expect(seen.entries).toEqual([]) // perdeu o lugar que já tinha
+    expect(seen.suspensions).toMatchObject([{ player_id: users[2], here: true }])
+    expect((await get(one.id, users[2])).entries).toEqual([]) // ainda abre, sem pedir o PIN
+    await expect(join(one.id, one.m.pin!, 2, 3)).rejects.toThrow(/gancho/)
+    expect(await get(one.id, users[2])).toMatchObject({ suspended: true, suspensions: null })
+    await expect(call(db, boss, 'add_entries', { p_match: one.id, p_people: [{ player_id: users[2] }] })).rejects.toThrow(/gancho/)
+    await join(two.id, two.m.pin!, 2, 3)
+    await join(elsewhere.id, elsewhere.m.pin!, 2, 3)
+    await expect(call(db, users[2], 'forgive', { p_suspension: seen.suspensions![0].id })).rejects.toThrow(/perdoar/)
+    await call(db, boss, 'forgive', { p_suspension: seen.suspensions![0].id })
+    await join(one.id, one.m.pin!, 2, 3)
+  })
+  it('com mais de 2 horas a saída é livre', async () => {
+    const { id, m } = await newMatch(users[0], 2.5)
+    await join(id, m.pin!, 0, 12)
+    await leave(id, users[1])
+    expect((await get(id)).suspensions).toEqual([])
+  })
+})
+
+describe('segundo anfitrião e cancelamento', () => {
+  it('o promovido organiza, mas não escolhe anfitrião', async () => {
+    const { id, m } = await newMatch()
+    await join(id, m.pin!, 1, 4)
+    const co = (u: string, p: string | null) => call(db, u, 'set_co_host', { p_match: id, p_player: p })
+    await expect(co(users[1], users[1])).rejects.toThrow(/organiza/)
+    await expect(co(users[0], users[9])).rejects.toThrow(/lista/)
+    await co(users[0], users[1])
+    const seen = await get(id, users[1])
+    expect(seen).toMatchObject({ is_creator: true, is_owner: false, pin: m.pin, co_id: users[1] })
+    expect(seen.entries[1].phone).toBeTruthy()
+    await call(db, users[1], 'set_level', { p_match: id, p_entry: seen.entries[1].id, p_stars: 1 })
+    expect((await get(id)).entries[1].stars).toBe(1)
+    await expect(co(users[1], users[2])).rejects.toThrow(/criou/)
+    await co(users[0], null)
+    expect(await get(id, users[1])).toMatchObject({ is_creator: false, pin: null })
+    await expect(call(db, users[1], 'remove_entry', { p_match: id, p_entry: seen.entries[2].id })).rejects.toThrow(/organiza/)
+  })
+  it('cancelar fecha lista e PIN, some com o gancho e dá para voltar atrás', async () => {
+    const boss = await signup(42)
+    const a = await newMatch(boss, 1.5)
+    const b = await newMatch(boss, 30)
+    await join(a.id, a.m.pin!, 1, 13)
+    await call(db, users[1], 'leave_match', { p_match: a.id, p_late: true })
+    await expect(join(b.id, b.m.pin!, 1, 2)).rejects.toThrow(/gancho/)
+    const cancel = (u: string, p_cancel: boolean) => call(db, u, 'cancel_match', { p_match: a.id, p_cancel })
+    await expect(cancel(users[2], true)).rejects.toThrow(/organiza/)
+    await cancel(boss, true)
+    expect(await get(a.id, users[2])).toMatchObject({ cancelled: true, over: false })
+    expect((await call<MatchSummary[]>(db, users[2], 'my_matches')).find((x) => x.id === a.id)!.cancelled).toBe(true)
+    expect(await call(db, users[15], 'enter_pin', { p_pin: a.m.pin })).toMatchObject({ match_id: null })
+    await expect(call(db, users[1], 'join_match', { p_match: a.id })).rejects.toThrow(/cancelada/)
+    await expect(call(db, users[2], 'leave_match', { p_match: a.id })).rejects.toThrow(/cancelada/)
+    await expect(call(db, boss, 'add_entries', { p_match: a.id, p_people: [] })).rejects.toThrow(/cancelada/)
+    await join(b.id, b.m.pin!, 1, 2) // sem gancho de jogo cancelado
+    await cancel(boss, false)
+    expect((await get(a.id, users[2])).cancelled).toBe(false)
   })
 })

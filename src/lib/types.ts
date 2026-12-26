@@ -30,6 +30,8 @@ export interface MatchSummary {
   confirmed: number
   playing: number
   joined: boolean
+  cancelled?: boolean
+  finished?: boolean
 }
 
 export interface Entry {
@@ -42,6 +44,11 @@ export interface Entry {
   stars: number | null
   /** Estrelas do cadastro. Null para convidado e undefined em banco sem a migração 0002. */
   self_stars?: number | null
+  /** Nível com casas decimais, o que o sorteio usa. Undefined em banco sem a migração 0003. */
+  level?: number | null
+  /** O que os jogos indicam, sem o ajuste desta partida. */
+  auto?: number | null
+  manual?: boolean | null
   position: Position
   photo_version: number
   playing: boolean
@@ -73,7 +80,52 @@ export interface Match {
   my_entry: string | null
   entries: Entry[]
   draw: Draw | null
+  /** Daqui para baixo, tudo falta em banco sem a migração 0003. */
+  now?: string
+  /** is_creator vale para os dois anfitriões; is_owner, só para quem criou. */
+  is_owner?: boolean
+  co_id?: string | null
+  co_name?: string | null
+  goal_limit?: number
+  round_min?: number
+  /** Null quando valem as regras padrão. */
+  rules?: string | null
+  cancelled?: boolean
+  finished_at?: string | null
+  over?: boolean
+  rounds?: Round[]
+  /** Os times de cada sorteio usado em alguma rodada. */
+  lineups?: Record<string, string[][]>
+  stats?: Record<string, Stats>
+  suspended?: boolean
+  suspensions?: { id: string; player_id: string; name: string; here: boolean }[] | null
 }
+
+export interface Round {
+  id: string
+  draw_id: string
+  a: number
+  b: number
+  score_a: number
+  score_b: number
+  keepers: string[]
+  elapsed_ms: number
+  running_since: string | null
+  ended: boolean
+}
+
+export type StatKey = 'goals' | 'assists' | GradeKey
+export type GradeKey = 'dribbles' | 'passes' | 'intercepts' | 'steals'
+export type Stats = Record<StatKey, number | null> & {
+  /** O que quem organiza corrigiu. */
+  fixed: StatKey[]
+}
+export const GRADES: { id: GradeKey; label: string }[] = [
+  { id: 'dribbles', label: 'Dribles' },
+  { id: 'passes', label: 'Passes' },
+  { id: 'intercepts', label: 'Interceptações' },
+  { id: 'steals', label: 'Roubadas de bola' },
+]
 
 export interface Candidate {
   id: string
