@@ -271,3 +271,12 @@ svg path { vector-effect: non-scaling-stroke; }
 .clock:disabled select { background: transparent; border-color: var(--ash); color: var(--soft); opacity: 1; }
 .clock legend { margin-bottom: 6px; }
 .clock { gap: 0 4px; }
+
+.top-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.back-btn { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 6px 16px 6px 10px; background: var(--mint); color: var(--ink); text-decoration: none; font: 750 17px/1 var(--display); }
+.back-btn svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; }
+.to-me { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; font-weight: 650; text-underline-offset: 4px; }
+.to-me .disc { width: 46px; }
+@media (min-width: 900px) { .split .top-bar, .split .back-btn:not(.top-bar *) { position: absolute; top: 28px; left: var(--pad); right: var(--pad); } .split .back-btn { right: auto; } }
+.top-bar { margin-bottom: 18px; }
+@media (min-width: 900px) { .split .top-bar { margin: 0; } }

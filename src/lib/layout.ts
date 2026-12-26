@@ -5,6 +5,8 @@ import type { Draw, Entry, Position } from './types'
 export interface Spot { x: number; y: number; side?: 0 | 1; keeper?: boolean; bench?: boolean }
 
 export const PITCH = 142
+/** O campo e a sobra para caber o nome do goleiro de baixo. */
+export const STAGE = PITCH + 5
 const KEEPER_Y = 8.5
 const ROWS_Y = [25, 41, 57.5]
 
@@ -50,6 +52,6 @@ export function drawnSpots(draw: Draw, entries: Entry[], pair: [number, number],
     const inRow = Math.min(perRow, off.length - row * perRow)
     spots.set(id, { x: 50 + ((i % perRow) - (inRow - 1) / 2) * 21, y: PITCH + 15 + row * 20, bench: true })
   })
-  const height = off.length ? PITCH + 6 + Math.ceil(off.length / perRow) * 20 : PITCH
+  const height = off.length ? PITCH + 6 + Math.ceil(off.length / perRow) * 20 : STAGE
   return { spots, height }
 }

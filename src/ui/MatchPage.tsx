@@ -12,6 +12,7 @@ import { copy, Disc, oops, Sheet, Stars, toast } from './bits'
 import { Level } from './Levels'
 import { usePhotos } from './photos'
 import { Pitch } from './Pitch'
+import { TopBar } from './TopBar'
 
 type Open = null | 'add' | 'leave' | 'invite' | 'redraw' | 'levels' | { entry: string }
 const PAIRS: [number, number][] = [[0, 1], [1, 2], [2, 0]]
@@ -103,7 +104,7 @@ export function MatchPage({ id }: { id: string }) {
   return (
     <main className="match">
       <header className="board">
-        <Link href="/" className="back">Partidas</Link>
+        <TopBar to="/" label="Voltar" />
         <div className="score">
           <h1><b>{w.day}</b><span>{w.weekday}<br />{w.month}</span></h1>
           <p className="score-time">{w.time}</p>

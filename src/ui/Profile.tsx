@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useLocation } from 'wouter'
+import { useLocation } from 'wouter'
 import { backend, rpc } from '../lib/backend'
 import { phoneMask } from '../lib/format'
 import { signupError } from '../lib/signup'
@@ -43,7 +43,10 @@ export function Profile() {
   return (
     <main className="split">
       <header className="board">
-        <Link href="/" className="back">Partidas</Link>
+        <button type="button" className="back-btn" onClick={() => (history.length > 1 ? history.back() : go('/'))}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.500 7 12l7.500 7.500M7.500 12H21" /></svg>
+          Voltar
+        </button>
         <h1 className="big">Seu perfil</h1>
         <p>@{me.username}</p>
         <DiscPreview form={form} set={(p) => setEdit((x) => ({ ...x, ...p }))} />

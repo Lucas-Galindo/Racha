@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { labels } from '../lib/format'
 import type { Keeper } from '../lib/keepers'
-import { drawnSpots, PITCH, slots, type Spot } from '../lib/layout'
+import { drawnSpots, PITCH, slots, STAGE, type Spot } from '../lib/layout'
 import { nextSize, TEAMS } from '../lib/rules'
 import type { Entry, Match } from '../lib/types'
 import { Disc, type Tint } from './bits'
@@ -59,7 +59,7 @@ export function Pitch({ match, pair, keepers, photoOf, picked, onPick }: {
   const inPile = (id: string) => phase === 'gather' || (phase === 'deal' && (order.get(id) ?? 0) >= dealt)
 
   const shown = entries.filter((e) => (after ? after.spots.has(e.id) : before.has(e.id)))
-  const height = after ? after.height : PITCH
+  const height = after ? after.height : STAGE
 
   return (
     <div className={`stage ${phase}`} style={{ aspectRatio: `100 / ${height}` }}>
@@ -67,7 +67,7 @@ export function Pitch({ match, pair, keepers, photoOf, picked, onPick }: {
         <path d="M3 3H97V139H3zM3 71H97M50 71m-13 0a13 13 0 1 0 26 0a13 13 0 1 0 -26 0M24 3V20H76V3M24 139V122H76V139M38 3V9H62V3M38 139V133H62V139M41 20a11 11 0 0 0 18 0M41 122a11 11 0 0 1 18 0M3 6a3 3 0 0 0 3 -3M94 3a3 3 0 0 0 3 3M3 136a3 3 0 0 1 3 3M97 136a3 3 0 0 0 -3 3" />
       </svg>
       {!after && open.slice(entries.length).map((s, i) => <span key={i} className="slot" style={at(s)} />)}
-      {after && height > PITCH && phase === 'still' && <span className="off-label">De fora</span>}
+      {after && height > STAGE && phase === 'still' && <span className="off-label">De fora</span>}
       {shown.map((e, i) => {
         const pile = !!draw && inPile(e.id)
         const spot = pile ? swirl(order.get(e.id) ?? i) : (after?.spots.get(e.id) ?? before.get(e.id)!)

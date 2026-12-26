@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'wouter'
+import { useLocation } from 'wouter'
 import { rpc } from '../lib/backend'
+import { TopBar } from './TopBar'
 
 export function PinForm({ initial = '' }: { initial?: string }) {
   const [pin, setPin] = useState(initial)
@@ -46,7 +47,7 @@ export function EnterPin() {
   return (
     <main className="split">
       <header className="board">
-        <Link href="/" className="back">Partidas</Link>
+        <TopBar to="/" label="Voltar" />
         <h1 className="big">Qual é o jogo?</h1>
       </header>
       <div className="stack"><PinForm initial={location.hash.slice(1).replace(/\D/g, '').slice(0, 6)} /></div>

@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useLocation } from 'wouter'
+import { useLocation } from 'wouter'
 import { rpc } from '../lib/backend'
 import { dateMask, duration, fromInput, parseDate, parseMoney, toInput, when } from '../lib/format'
 import type { Match } from '../lib/types'
 import { Field } from './bits'
+import { TopBar } from './TopBar'
 
 const LENGTHS = [60, 90, 120]
 const two = (n: number) => String(n).padStart(2, '0')
@@ -71,7 +72,7 @@ export function MatchForm({ id }: { id?: string }) {
   return (
     <main className="split">
       <header className="board">
-        <Link href={id ? `/partida/${id}` : '/'} className="back">Voltar</Link>
+        <TopBar to={id ? `/partida/${id}` : '/'} label="Voltar" />
         <h1 className="big">{id ? 'Editar partida' : 'Marcar o jogo'}</h1>
         {!id && <p>Ao criar, você recebe um PIN para mandar no grupo.</p>}
       </header>
