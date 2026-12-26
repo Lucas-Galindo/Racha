@@ -1,0 +1,32 @@
+{
+  "name": "racha",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Organiza a pelada: presença, lista de espera e sorteio equilibrado.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@fontsource-variable/anybody": "^6.0.0",
+    "@fontsource-variable/schibsted-grotesk": "^6.0.0",
+    "@supabase/supabase-js": "^2.121.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "wouter": "^3.13.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

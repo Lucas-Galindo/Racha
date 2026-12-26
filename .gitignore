@@ -1,0 +1,11 @@
+node_modules
+dist
+.vercel
+.env
+.env.*
+!.env.example
+*.log
+*.local
+# Dados reais de jogadores e comprovantes nunca entram no repositório.
+/dados
+/comprovantes

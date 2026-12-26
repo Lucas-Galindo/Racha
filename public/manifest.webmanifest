@@ -1,0 +1,3 @@
+{ "name": "Racha", "short_name": "Racha", "lang": "pt-BR", "start_url": "/", "display": "standalone",
+  "background_color": "#3C493F", "theme_color": "#3C493F",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

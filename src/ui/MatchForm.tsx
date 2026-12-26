@@ -1,0 +1,88 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useLocation } from 'wouter'
+import { rpc } from '../lib/backend'
+import { duration, fromInput, parseMoney, toInput } from '../lib/format'
+import type { Match } from '../lib/types'
+import { Field } from './bits'
+
+const LENGTHS = [60, 90, 120]
+const blank = { place: '', field: '', date: '', time: '', min: 60, total: '', pix: '' }
+
+export function MatchForm({ id }: { id?: string }) {
+  const [, go] = useLocation()
+  const [f, setF] = useState<typeof blank | null>(id ? null : blank)
+  const [started, setStarted] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const set = (p: Partial<typeof blank>) => setF((x) => ({ ...x!, ...p }))
+
+  useEffect(() => {
+    if (!id) return
+    rpc<Match>('get_match', { p_match: id })
+      .then((m) => {
+        if (!m.is_creator) return go(`/partida/${id}`, { replace: true })
+        const [date, time] = toInput(m.starts_at).split('T')
+        setStarted(new Date(m.starts_at) <= new Date())
+        setF({ place: m.place, field: m.field_number, date, time, min: m.duration_min, total: ((m.total_cents ?? 0) / 100).toFixed(2).replace('.', ','), pix: m.pix_key ?? '' })
+      })
+      .catch((e) => setError(e.message))
+  }, [id, go])
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (!f) return
+    const cents = parseMoney(f.total)
+    if (f.place.trim().length < 2) return setError('Diga onde vai ser o jogo.')
+    if (!f.date || !f.time) return setError('Escolha a data e o horário.')
+    if (!(f.min >= 10 && f.min <= 600)) return setError('A duração vai de 10 a 600 minutos.')
+    if (cents === null) return setError('Escreva o valor assim: 250 ou 250,50.')
+    setBusy(true)
+    setError('')
+    const args = {
+      p_place: f.place, p_field: f.field, p_starts_at: fromInput(`${f.date}T${f.time.slice(0, 5)}`),
+      p_duration: f.min, p_total_cents: cents, p_pix: f.pix,
+    }
+    try {
+      const to = id ?? (await rpc<string>('create_match', args))
+      if (id) await rpc('update_match', { p_match: id, ...args })
+      go(`/partida/${to}`, { replace: true })
+    } catch (err) {
+      setError((err as Error).message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <main className="split">
+      <header className="board">
+        <Link href={id ? `/partida/${id}` : '/'} className="back">Voltar</Link>
+        <h1 className="big">{id ? 'Editar partida' : 'Marcar o jogo'}</h1>
+        {!id && <p>Ao criar, você recebe um PIN para mandar no grupo.</p>}
+      </header>
+      {f ? (
+        <form onSubmit={save} className="stack" noValidate>
+          <Field label="Local"><input value={f.place} onChange={(e) => set({ place: e.target.value })} maxLength={80} /></Field>
+          <div className="pair">
+            <Field label="Data"><input type="date" value={f.date} disabled={started} onChange={(e) => set({ date: e.target.value })} /></Field>
+            <Field label="Horário"><input type="time" value={f.time} disabled={started} onChange={(e) => set({ time: e.target.value })} /></Field>
+          </div>
+          <div className="pair">
+            <Field label="Número do campo"><input value={f.field} onChange={(e) => set({ field: e.target.value })} maxLength={12} /></Field>
+            <Field label="Duração em minutos"><input type="number" inputMode="numeric" min={10} max={600} value={f.min || ''} onChange={(e) => set({ min: Number(e.target.value) })} /></Field>
+          </div>
+          <div className="chips" role="group" aria-label="Durações comuns">
+            {LENGTHS.map((n) => (
+              <button type="button" key={n} aria-pressed={f.min === n} onClick={() => set({ min: n })}>{duration(n)}</button>
+            ))}
+          </div>
+          <Field label="Valor total do campo" hint={started ? 'O valor só podia mudar até o horário do jogo.' : 'Só você vê. Dá para mudar até o horário do jogo.'}>
+            <input inputMode="decimal" placeholder="R$ 0,00" value={f.total} disabled={started} onChange={(e) => set({ total: e.target.value })} />
+          </Field>
+          <Field label="Chave Pix (opcional)"><input value={f.pix} onChange={(e) => set({ pix: e.target.value })} maxLength={120} autoCapitalize="none" /></Field>
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="btn go" disabled={busy}>{id ? 'Salvar partida' : 'Criar partida'}</button>
+        </form>
+      ) : <div className="stack">{error && <p className="error" role="alert">{error}</p>}</div>}
+    </main>
+  )
+}

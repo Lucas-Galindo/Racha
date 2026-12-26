@@ -1,0 +1,41 @@
+import type { PGlite } from '@electric-sql/pglite'
+import migration from '../../supabase/migrations/0001_init.sql?raw'
+
+/** O mínimo do Supabase que a migração usa: papéis, auth.users e auth.uid(). */
+const SUPABASE_STUB = `
+  create role anon; create role authenticated; create role service_role;
+  create schema auth;
+  create table auth.users (
+    id uuid primary key default gen_random_uuid(),
+    email text unique, encrypted_password text, raw_user_meta_data jsonb
+  );
+  create function auth.uid() returns uuid language sql stable as
+    $$ select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid $$;
+  grant usage on schema auth, public to anon, authenticated, service_role;
+  grant execute on function auth.uid() to anon, authenticated, service_role;
+`
+
+export async function setup(db: PGlite) {
+  await db.exec(SUPABASE_STUB)
+  await db.exec(migration)
+}
+
+export type Role = 'anon' | 'authenticated' | 'service_role'
+
+/** Chama uma função do banco como a API do Supabase chamaria. */
+export async function call<T>(
+  db: PGlite,
+  user: string | null,
+  name: string,
+  args: Record<string, unknown> = {},
+  role: Role = user ? 'authenticated' : 'anon',
+): Promise<T> {
+  const keys = Object.keys(args)
+  const list = keys.map((k, i) => `${k} => $${i + 1}`).join(', ')
+  return db.transaction(async (tx) => {
+    await tx.query(`select set_config('request.jwt.claims', $1, true)`, [user ? JSON.stringify({ sub: user }) : ''])
+    await tx.exec(`set local role ${role}`)
+    const r = await tx.query<{ r: T }>(`select public.${name}(${list}) as r`, keys.map((k) => args[k]))
+    return r.rows[0]?.r as T
+  })
+}
