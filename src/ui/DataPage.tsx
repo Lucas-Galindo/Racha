@@ -107,7 +107,7 @@ export function DataPage({ id }: { id: string }) {
           )}
           <section>
             <h2>Todos os jogadores</h2>
-            {boss && <p className="hint">Toque em um jogador para corrigir. A sua correção vale mais que o número dele.</p>}
+            <p className="hint">{boss ? 'Toque em um jogador para corrigir ou ver todos os jogos dele. A sua correção vale mais que o número dele.' : 'Toque em um jogador para ver todos os jogos dele.'}</p>
             {boss && done.length > 0 && claimed !== scored && <p className="note">Os jogadores somam {claimed} {claimed === 1 ? 'gol' : 'gols'}, e o placar tem {scored}. Confira quem falta ou exagerou.</p>}
             {m.over && missing > 0 && <p className="hint">{missing === 1 ? 'Falta 1 jogador' : `Faltam ${missing} jogadores`} dar as notas.</p>}
             <table className="table people">
@@ -119,7 +119,7 @@ export function DataPage({ id }: { id: string }) {
                   const label = <><Disc name={e.name} photo={photo(e)} tint={t < 0 ? 'plain' : TEAMS[t].key} /><span>{e.name}</span></>
                   return (
                     <tr key={e.id} className={e.id === m.my_entry ? 'me-row' : ''}>
-                      <th scope="row">{boss && e.id !== m.my_entry ? <button onClick={() => setSheet({ entry: e.id })}>{label}</button> : <span className="cell">{label}</span>}</th>
+                      <th scope="row">{boss && e.id !== m.my_entry ? <button onClick={() => setSheet({ entry: e.id })}>{label}</button> : e.player_id ? <Link href={`/jogador/${e.player_id}`} className="cell">{label}</Link> : <span className="cell">{label}</span>}</th>
                       {COLS.map((c) => <td key={c.id} className={s?.fixed.includes(c.id) ? 'fixed' : ''}>{s?.[c.id] ?? '–'}</td>)}
                     </tr>
                   )
@@ -165,6 +165,7 @@ export function DataPage({ id }: { id: string }) {
       )}
       {person && (
         <Sheet title={person.name} onClose={() => setSheet(null)}>
+          {person.player_id && <Link href={`/jogador/${person.player_id}`} className="textlink">Ver todos os jogos de {person.name}</Link>}
           <StatsForm m={m} entry={person} onSaved={async () => { await load(); setSheet(null) }} />
         </Sheet>
       )}

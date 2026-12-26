@@ -3,6 +3,7 @@ import init from '../../supabase/migrations/0001_init.sql?raw'
 import levels from '../../supabase/migrations/0002_nivel_do_organizador.sql?raw'
 import live from '../../supabase/migrations/0003_jogo_ao_vivo.sql?raw'
 import begin from '../../supabase/migrations/0004_comecar_e_finalizar.sql?raw'
+import person from '../../supabase/migrations/0005_estatisticas_do_jogador.sql?raw'
 
 /** O mínimo do Supabase que a migração usa: papéis, auth.users e auth.uid(). */
 export const SUPABASE_STUB = `
@@ -30,6 +31,7 @@ export async function upgrade(db: PGlite) {
     [`to_regclass('app.ratings')`, levels],
     [`to_regclass('app.rounds')`, live],
     [`to_regprocedure('public.start_match(uuid, boolean)')`, begin],
+    [`to_regprocedure('public.player_stats(uuid)')`, person],
   ]
   for (const [made, sql] of steps) {
     const r = await db.query<{ done: boolean }>(`select ${made} is not null as done`)

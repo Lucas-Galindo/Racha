@@ -104,6 +104,18 @@ export interface Match {
   suspensions?: { id: string; player_id: string; name: string; here: boolean }[] | null
 }
 
+export interface PlayerStats {
+  id: string
+  name: string
+  username: string
+  position: Position
+  photo_version: number
+  /** Só para quem organizou alguma partida com esse jogador. */
+  level: number | null
+  level_before: number | null
+  games: ({ id: string; place: string; field_number: string; starts_at: string; wins: number; draws: number; losses: number } & Record<StatKey, number | null>)[]
+}
+
 export interface Round {
   id: string
   draw_id: string

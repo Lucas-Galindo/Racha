@@ -5,7 +5,7 @@ import levels from '../supabase/migrations/0002_nivel_do_organizador.sql?raw'
 import begin from '../supabase/migrations/0004_comecar_e_finalizar.sql?raw'
 import live from '../supabase/migrations/0003_jogo_ao_vivo.sql?raw'
 import { call, setup, SUPABASE_STUB, upgrade } from '../src/lib/pg'
-import type { Match, MatchSummary } from '../src/lib/types'
+import type { Match, MatchSummary, PlayerStats } from '../src/lib/types'
 
 let db: PGlite
 const users: string[] = []
@@ -499,4 +499,28 @@ it('a migração 0004 não deixa presa uma partida que já tinha rodadas', async
   await call(old, u, 'finish_match', { p_match: going, p_done: true })
   expect((await read(going)).over).toBe(true)
   await expect(call(old, null, 'get_match', { p_match: going })).rejects.toThrow(/permission denied/)
+})
+
+it('estatísticas do jogador somam os jogos e respeitam quem pode ver', async () => {
+  const id = await call<string>(db, users[0], 'create_match', { p_place: 'Arena', p_field: '', p_starts_at: iso(0.5), p_duration: 60, p_total_cents: 0, p_pix: '' })
+  await call(db, users[0], 'add_entries', { p_match: id, p_people: users.slice(8, 20).map((player_id) => ({ player_id })) })
+  const e = (await get(id)).entries.map((x) => x.id)
+  await call(db, users[0], 'save_draw', { p_match: id, p_teams: [e.slice(0, 6), e.slice(6)], p_keepers: [], p_order: e })
+  await call(db, users[0], 'start_match', { p_match: id, p_start: true })
+  const stats = (u: string, p: string) => call<PlayerStats>(db, u, 'player_stats', { p_player: p })
+  const count = (await stats(users[8], users[8])).games.length
+  for (const [a, b] of [[2, 1], [0, 0], [1, 3], [3, 0]]) await call(db, users[0], 'add_round', { p_match: id, p_a: 0, p_b: 1, p_score_a: a, p_score_b: b })
+  expect((await stats(users[8], users[8])).games.length).toBe(count) // só depois de finalizar
+  await call(db, users[0], 'finish_match', { p_match: id, p_done: true })
+  await call(db, users[8], 'save_stats', { p_match: id, p_entry: e[0], p_stats: { goals: 2, passes: 8 } })
+  const own = await stats(users[8], users[8])
+  expect(own.games.find((g) => g.id === id)).toMatchObject({ wins: 2, draws: 1, losses: 1, goals: 2, passes: 8, assists: null })
+  expect([own.level, own.level_before]).toEqual([null, null])
+  expect((await stats(users[9], users[14])).games.find((g) => g.id === id)).toMatchObject({ wins: 1, draws: 1, losses: 2 })
+  expect((await stats(users[9], users[14])).level).toBeNull()
+  expect((await stats(users[0], users[8])).level).toBeGreaterThan(1)
+  const lone = (await db.query<{ id: string }>('insert into auth.users (email, raw_user_meta_data) values ($1, $2) returning id',
+    ['so@x.invalid', { full_name: 'Só Teste', username: 'so.teste', phone: '18990009999', stars: 3, position: 'meio' }])).rows[0].id
+  await expect(stats(lone, users[8])).rejects.toThrow(/mesma partida/)
+  await expect(call(db, null, 'player_stats', { p_player: users[8] })).rejects.toThrow(/permission denied/)
 })

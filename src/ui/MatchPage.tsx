@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { rpc } from '../lib/backend'
+import { BASE } from '../lib/base'
 import { drawTeams } from '../lib/draw'
 import { duration, fieldName, money, phoneMask, when } from '../lib/format'
 import { keepersFor } from '../lib/keepers'
@@ -266,9 +267,9 @@ export function MatchPage({ id }: { id: string }) {
       )}
       {open === 'invite' && (
         <Sheet title="Chamar o grupo" onClose={() => setOpen(null)}>
-          <pre className="quote">{inviteText(m, location.origin)}</pre>
-          <button className="btn go" onClick={() => void copy(inviteText(m, location.origin), 'Convite copiado.')}>Copiar convite</button>
-          <a className="btn line" href={`https://wa.me/?text=${encodeURIComponent(inviteText(m, location.origin))}`} target="_blank" rel="noreferrer">Abrir no WhatsApp</a>
+          <pre className="quote">{inviteText(m, location.origin + BASE)}</pre>
+          <button className="btn go" onClick={() => void copy(inviteText(m, location.origin + BASE), 'Convite copiado.')}>Copiar convite</button>
+          <a className="btn line" href={`https://wa.me/?text=${encodeURIComponent(inviteText(m, location.origin + BASE))}`} target="_blank" rel="noreferrer">Abrir no WhatsApp</a>
         </Sheet>
       )}
       {open === 'leave' && (
@@ -304,6 +305,7 @@ export function MatchPage({ id }: { id: string }) {
             <div>{!canRate && chosen.stars !== null && <Stars value={chosen.stars} />}<p>{positionLabel(chosen.position)}</p><p className="hint">{chosen.guest ? 'Convidado, sem cadastro' : `@${chosen.username}`}</p></div>
           </div>
           {canRate && <Level matchId={m.id} entry={chosen} label="Nível" onSaved={load} />}
+          {chosen.player_id && full && <Link href={`/jogador/${chosen.player_id}`} className="btn line">Ver estatísticas</Link>}
           {chosen.phone && <p>Telefone: <a href={`tel:+55${chosen.phone}`}>{phoneMask(chosen.phone)}</a></p>}
           {m.is_owner && chosen.player_id && chosen.id !== m.my_entry && !m.cancelled && (m.co_id === chosen.player_id
             ? <button className="btn line" disabled={busy} onClick={async () => { if (await act(() => rpc('set_co_host', { p_match: m.id, p_player: null }), `${chosen.name} não organiza mais.`)) setOpen(null) }}>Remover de anfitrião</button>

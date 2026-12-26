@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useLocation } from 'wouter'
+import { Link, useLocation } from 'wouter'
 import { backend, rpc } from '../lib/backend'
 import { phoneMask } from '../lib/format'
 import { signupError } from '../lib/signup'
@@ -52,6 +52,7 @@ export function Profile() {
         <DiscPreview form={form} set={(p) => setEdit((x) => ({ ...x, ...p }))} />
       </header>
       <form onSubmit={save} className="stack" noValidate>
+        <Link href={`/jogador/${me.id}`} className="btn dark">Minhas estatísticas</Link>
         <PlayerFields form={form} set={(p) => setEdit((x) => ({ ...x, ...p }))} />
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn go" disabled={busy}>Salvar perfil</button>

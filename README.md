@@ -16,6 +16,7 @@ App para organizar o futebol entre amigos: quem vai, quem espera e times parelho
 - **Começar e finalizar partida:** quem organiza toca quando o jogo começa de fato, mais cedo ou mais tarde que o marcado.
 - **Durante o jogo:** cronômetro e placar por rodada, que acaba no tempo ou no limite de gols. Quem organiza escolhe quem entra.
 - **Dados do jogo:** gols, assistências e notas de cada um, com correção de quem organiza, saldo de gols e melhores da partida.
+- **Estatísticas do jogador:** soma de todos os jogos, média das notas e jogo a jogo.
 - **Comprovante** do jogo em PDF, com um quadro por rodada.
 - **Regras da partida** que todos podem ler, **segundo anfitrião** e **cancelamento**.
 - **Gancho:** quem tem vaga e desiste a menos de 2 horas do jogo perde a próxima partida do mesmo anfitrião, que pode perdoar.
@@ -28,6 +29,8 @@ Próxima etapa: valor por pessoa e comprovantes de pagamento.
 npm install
 npm run dev
 ```
+
+No site publicado, o endereço `/demo` abre a mesma demonstração, já com 20 jogadores inventados e jogos preenchidos, sem tocar no banco real.
 
 Sem configurar nada, o site abre em **modo demonstração**: um Postgres dentro do navegador, com a mesma migração do banco real e pessoas inventadas. Nada sai do aparelho.
 

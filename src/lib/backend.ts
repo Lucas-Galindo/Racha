@@ -1,3 +1,5 @@
+import { BASE } from './base'
+
 export interface Backend {
   demo: boolean
   signedIn(): Promise<boolean>
@@ -11,14 +13,15 @@ export interface Backend {
 export function friendly(message: string): Error {
   if (/failed to fetch|networkerror|load failed/i.test(message)) return new Error('Sem conexão. Confira a internet e tente de novo.')
   if (/violates|invalid input|out of range|null value/i.test(message)) return new Error('Confira os dados digitados e tente de novo.')
+  if (/could not find the function/i.test(message)) return new Error('Essa parte do app ainda está sendo ligada. Tente mais tarde.')
   if (/jwt|permission denied/i.test(message)) return new Error('Sua sessão terminou. Entre de novo.')
   return new Error(message)
 }
 
-const configured = import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+const configured = !BASE && import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 
 let ready: Promise<Backend> | null = null
-/** Usa o Supabase quando configurado. Senão, abre a demonstração local. */
+/** Usa o Supabase quando configurado. Senão, ou em /demo, abre a demonstração local. */
 export const backend = () =>
   (ready ??= (configured
     ? import('./supabase').then((m) => m.supabaseBackend())

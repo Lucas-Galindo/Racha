@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Redirect, Route, Switch, useLocation } from 'wouter'
 import { backend, rpc } from './lib/backend'
+import { BASE } from './lib/base'
 import type { Me } from './lib/types'
 import { Toaster } from './ui/bits'
 import { EnterPin } from './ui/EnterPin'
@@ -10,11 +11,12 @@ import { LivePage } from './ui/LivePage'
 import { Login } from './ui/Login'
 import { MatchForm } from './ui/MatchForm'
 import { MatchPage } from './ui/MatchPage'
+import { PlayerPage } from './ui/PlayerPage'
 import { Profile } from './ui/Profile'
 import { Session } from './ui/session'
 import { Signup } from './ui/Signup'
 
-const NEXT = 'racha-next'
+const NEXT = `racha-next${BASE}`
 
 export function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined)
@@ -48,7 +50,7 @@ export function App() {
         <button className="btn" onClick={() => void reload()}>Tentar de novo</button>
       </main>
     )
-  if (me === undefined) return <div className="boot" role="status" aria-label="Carregando"><i /><i /></div>
+  if (me === undefined) return <div className="boot" role="status" aria-label="Carregando"><i /><i />{BASE && <p>Montando a demonstração. A primeira vez leva alguns segundos.</p>}</div>
 
   if (!me) {
     const open = path === '/login' || path === '/cadastro'
@@ -67,7 +69,7 @@ export function App() {
 
   return (
     <Session.Provider value={{ me, reload }}>
-      {demo && <p className="demo-bar">Demonstração: tudo fica neste aparelho.</p>}
+      {demo && <p className="demo-bar">Demonstração, com jogadores inventados. <button onClick={() => { localStorage.setItem('racha-demo-reset', '1'); location.assign(`${BASE}/`) }}>Recomeçar</button></p>}
       <Switch>
         <Route path="/" component={Home} />
         <Route path="/entrar" component={EnterPin} />
@@ -76,6 +78,7 @@ export function App() {
         <Route path="/partida/:id/ao-vivo">{(p) => <LivePage key={p.id} id={p.id} />}</Route>
         <Route path="/partida/:id/dados">{(p) => <DataPage key={p.id} id={p.id} />}</Route>
         <Route path="/partida/:id">{(p) => <MatchPage key={p.id} id={p.id} />}</Route>
+        <Route path="/jogador/:id">{(p) => <PlayerPage key={p.id} id={p.id} />}</Route>
         <Route path="/perfil" component={Profile} />
         <Route><Redirect to="/" replace /></Route>
       </Switch>
