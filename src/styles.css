@@ -143,7 +143,7 @@ svg path { vector-effect: non-scaling-stroke; }
 
 /* Partida */
 .match { padding-bottom: 96px; }
-.score { display: flex; justify-content: space-between; align-items: end; gap: 8px; }
+.score { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 14px 8px; }
 .score h1 b { font: 900 min(20.5vw, 108px)/.76 var(--display); font-stretch: 142%; letter-spacing: -.065em; }
 .score h1 { font-size: 17px; gap: 9px; min-width: 0; }
 .score-time { font: 850 min(9.8vw, 52px)/.8 var(--display); font-stretch: 112%; letter-spacing: -.03em; }
@@ -383,7 +383,8 @@ svg path { vector-effect: non-scaling-stroke; }
   .data .board > *, .receipt > * { margin-inline: max(0px, calc(50vw - 620px)); }
 }
 .back-btn { white-space: nowrap; }
-.to-me { text-align: right; }
+.to-me { white-space: nowrap; }
+@media (max-width: 460px) { .back-btn { font-size: 15.5px; padding: 6px 12px 6px 8px; } .to-me { font-size: 16px; gap: 8px; } .to-me .disc { width: 42px; } }
 .times { font-style: normal; font-size: 1.5em; line-height: .5; }
 .round-score .times { margin: 0 .2em; }
 .data section, .data-cols > div, .live-body > section { grid-template-columns: minmax(0, 1fr); }

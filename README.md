@@ -13,6 +13,7 @@ App para organizar o futebol entre amigos: quem vai, quem espera e times parelho
 - **Sorteio equilibrado** por estrelas e posição, com troca manual e novo sorteio.
 - **Revezamento no gol**, com prioridade para quem só joga no gol.
 - **WhatsApp:** copia os times prontos e lê uma lista colada, achando cada nome no cadastro.
+- **Começar e finalizar partida:** quem organiza toca quando o jogo começa de fato, mais cedo ou mais tarde que o marcado.
 - **Durante o jogo:** cronômetro e placar por rodada, que acaba no tempo ou no limite de gols. Quem organiza escolhe quem entra.
 - **Dados do jogo:** gols, assistências e notas de cada um, com correção de quem organiza, saldo de gols e melhores da partida.
 - **Comprovante** do jogo em PDF, com um quadro por rodada.

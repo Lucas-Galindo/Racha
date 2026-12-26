@@ -32,6 +32,7 @@ export interface MatchSummary {
   joined: boolean
   cancelled?: boolean
   finished?: boolean
+  started?: boolean
 }
 
 export interface Entry {
@@ -92,6 +93,8 @@ export interface Match {
   rules?: string | null
   cancelled?: boolean
   finished_at?: string | null
+  /** Quando um anfitrião tocou em "Começar partida". Undefined em banco sem a migração 0004. */
+  started_at?: string | null
   over?: boolean
   rounds?: Round[]
   /** Os times de cada sorteio usado em alguma rodada. */

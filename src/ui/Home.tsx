@@ -9,7 +9,7 @@ import { PinForm } from './EnterPin'
 import { usePhotos } from './photos'
 import { useSession } from './session'
 
-const over = (m: MatchSummary) => m.finished || new Date(m.starts_at).getTime() + m.duration_min * 60e3 < Date.now()
+const over = (m: MatchSummary) => m.finished || new Date(m.starts_at).getTime() + m.duration_min * 60e3 + (m.started ? 3 * 3600e3 : 0) < Date.now()
 
 export function Home() {
   const { me } = useSession()
@@ -66,7 +66,7 @@ function Hero({ m }: { m: MatchSummary }) {
       <span className="hero-place">{[m.place, fieldName(m.field_number)].filter(Boolean).join(', ')}</span>
       <span className="hero-foot">
         <span><b>{m.confirmed}</b> na lista. {explainList(m.confirmed, m.playing)}</span>
-        <em className={m.joined ? 'ok' : ''}>{m.joined ? 'Você está dentro' : 'Falta você confirmar'}</em>
+        <em className={m.joined && !m.started ? 'ok' : ''}>{m.started ? 'Jogo em andamento' : m.joined ? 'Você está dentro' : 'Falta você confirmar'}</em>
       </span>
     </Link>
   )

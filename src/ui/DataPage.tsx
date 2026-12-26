@@ -131,7 +131,7 @@ export function DataPage({ id }: { id: string }) {
         </div>
       </div>
       <Receipt m={m} />
-      {boss && m.finished_at && !late && <button className="textlink reopen" disabled={busy} onClick={() => void act(() => rpc('finish_match', { p_match: id, p_done: false }), 'Jogo reaberto.')}>Reabrir o jogo para mais rodadas</button>}
+      {boss && m.finished_at && !late && <button className="textlink reopen" disabled={busy} onClick={() => void act(() => rpc('finish_match', { p_match: id, p_done: false }), 'Partida reaberta.')}>Foi engano, reabrir a partida</button>}
 
       {round && (
         <Sheet title={`Rodada ${m.rounds.indexOf(round) + 1}`} onClose={() => setSheet(null)}>

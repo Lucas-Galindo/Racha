@@ -76,10 +76,12 @@ async function seed(db: PGlite) {
   const played = async (place: string, n: number, hoursAgo: number, rounds: number[][]) => {
     const id = await make(ids[0], place, '', soon(30), 60, 24000, n)
     const list = await draw(id)
-    await db.query('update app.matches set starts_at = $1 where id = $2', [soon(-60 * hoursAgo), id])
+    await call(db, ids[0], 'start_match', { p_match: id, p_start: true })
+    await db.query('update app.matches set starts_at = $1, started_at = $1 where id = $2', [soon(-60 * hoursAgo), id])
     for (const [p_a, p_b, p_score_a, p_score_b] of rounds)
       await call(db, ids[0], 'add_round', { p_match: id, p_a, p_b, p_score_a, p_score_b })
     await db.query('update app.rounds set elapsed_ms = 180000 + (seq % 5) * 47000 where match_id = $1', [id])
+    await call(db, ids[0], 'finish_match', { p_match: id, p_done: true })
     for (const [i, e] of list.entries()) {
       const g = (k: number) => 4 + ((i * 7 + k * 5) % 6)
       await call(db, e.player_id, 'save_stats', { p_match: id, p_entry: e.id, p_stats: {

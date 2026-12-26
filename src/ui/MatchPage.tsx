@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'wouter'
+import { Link, useLocation } from 'wouter'
 import { rpc } from '../lib/backend'
 import { drawTeams } from '../lib/draw'
 import { duration, fieldName, money, phoneMask, when } from '../lib/format'
@@ -10,6 +10,7 @@ import { POSITIONS, positionLabel, type Entry } from '../lib/types'
 import { inviteText, teamsText } from '../lib/whatsapp'
 import { AddPeople } from './AddPeople'
 import { copy, Disc, Sheet, Stars } from './bits'
+import { FinishSheet } from './FinishSheet'
 import { Level } from './Levels'
 import { usePhotos } from './photos'
 import { Pitch } from './Pitch'
@@ -17,13 +18,14 @@ import { RulesSheet } from './Rules'
 import { TopBar } from './TopBar'
 import { useMatch } from './useMatch'
 
-type Open = null | 'add' | 'leave' | 'invite' | 'redraw' | 'levels' | 'rules' | { entry: string }
+type Open = null | 'add' | 'leave' | 'invite' | 'redraw' | 'levels' | 'rules' | 'start' | 'finish' | { entry: string }
 const PAIRS: [number, number][] = [[0, 1], [1, 2], [2, 0]]
 const FROM = { fixo: 'só joga no gol', time: 'reveza com o time', fora: 'vem de quem está fora' }
 
 export function MatchPage({ id }: { id: string }) {
   const { m, failed, busy, load, act } = useMatch(id)
   const [open, setOpen] = useState<Open>(null)
+  const [, go] = useLocation()
   const [pair, setPair] = useState<[number, number]>([0, 1])
   const [swap, setSwap] = useState<{ on: boolean; first: string | null }>({ on: false, first: null })
   const photo = usePhotos(m?.entries ?? [])
@@ -54,7 +56,11 @@ export function MatchPage({ id }: { id: string }) {
   // Sem a migração 0003 não há rodadas, regras, gancho, segundo anfitrião nem cancelamento.
   const full = m.rounds !== undefined
   const running = m.rounds?.find((r) => !r.ended)
-  const soon = new Date(m.starts_at).getTime() - 3600e3 <= Date.now()
+  const until = new Date(m.starts_at).getTime() - Date.now()
+  // Sem a migração 0004, o jogo ainda abre sozinho 1 hora antes.
+  const byButton = m.started_at !== undefined
+  const live = byButton ? !!m.started_at : full && (m.rounds!.length > 0 || m.over || (until <= 3600e3 && !!draw))
+  const canStart = byButton && !m.started_at && m.is_creator && !!draw && !closed && !m.cancelled
   const lateLeave = full && !m.is_owner && mine?.playing && new Date(m.starts_at).getTime() - 2 * 3600e3 < Date.now()
   const chosen = open && typeof open === 'object' ? byId.get(open.entry) : undefined
 
@@ -64,6 +70,12 @@ export function MatchPage({ id }: { id: string }) {
     await rpc('save_draw', { p_match: m.id, p_teams: d.teams, p_keepers: d.keepers, p_order: d.turn_order })
     document.querySelector('.stage')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   })
+
+  const begin = async () => {
+    if (await act(() => rpc('start_match', { p_match: m.id, p_start: true }))) go(`/partida/${m.id}/ao-vivo`)
+  }
+  // Muito antes do horário o toque pode ser engano, então pergunta.
+  const askStart = () => (until > 3600e3 ? setOpen('start') : void begin())
 
   function pick(e: Entry) {
     if (!swap.on) return setOpen({ entry: e.id })
@@ -94,7 +106,7 @@ export function MatchPage({ id }: { id: string }) {
             {m.is_creator && !started && <button className="btn dark" disabled={busy} onClick={() => void act(() => rpc('cancel_match', { p_match: m.id, p_cancel: false }), 'A partida voltou.')}>Desfazer cancelamento</button>}
           </section>
         )}
-        {full && !m.cancelled && (m.rounds!.length > 0 || m.over || (soon && draw)) && (
+        {live && !m.cancelled && (
           <div className="play">
             {running ? (
               <Link href={`/partida/${m.id}/ao-vivo`} className="play-now">
@@ -102,7 +114,7 @@ export function MatchPage({ id }: { id: string }) {
                 <b>{TEAMS[running.a].name} {running.score_a} × {running.score_b} {TEAMS[running.b].name}</b>
               </Link>
             ) : !m.over && <Link href={`/partida/${m.id}/ao-vivo`} className="btn go">Durante o jogo</Link>}
-            {(m.rounds!.length > 0 || m.over) && <Link href={`/partida/${m.id}/dados`} className={`btn ${m.over ? 'go' : 'light'}`}>Dados do jogo</Link>}
+            {(m.over || (!byButton && m.rounds!.length > 0)) && <Link href={`/partida/${m.id}/dados`} className={`btn ${m.over ? 'go' : 'light'}`}>Dados do jogo</Link>}
           </div>
         )}
         {m.suspended && !m.cancelled && <section className="alert"><h2>Você está de gancho</h2><p>Você saiu do jogo anterior em cima da hora e não joga esta partida. Se foi emergência, fale com {m.creator_name}.</p></section>}
@@ -205,6 +217,10 @@ export function MatchPage({ id }: { id: string }) {
         {m.is_creator && !m.cancelled && (
           <section>
             <div className="head"><h2>Organizar</h2><Link href={`/partida/${m.id}/editar`} className="textlink">Editar partida</Link></div>
+            {byButton && !m.finished_at && !closed && (m.started_at
+              ? <button className="btn line danger" onClick={() => setOpen('finish')}>Finalizar partida</button>
+              : <><button className="btn go" disabled={busy || !canStart} onClick={askStart}>Começar partida</button>
+                <p className="hint">{canStart ? 'Toque quando o jogo começar de verdade, mais cedo ou mais tarde que o marcado.' : 'Sorteie os times para poder começar.'}</p></>)}
             <div className="pin-show"><span>PIN</span><b>{m.pin}</b><small>{closed ? 'Já venceu' : `Vale até ${when(new Date(new Date(m.pin_expires_at).getTime() - 1).toISOString()).date}`}</small></div>
             <div className="pair">
               <button className="btn dark" onClick={() => setOpen('invite')}>Chamar o grupo</button>
@@ -227,14 +243,15 @@ export function MatchPage({ id }: { id: string }) {
         {mine ? (
           <p className="in"><Disc name={mine.name} photo={photo(mine)} tint={myTeam < 0 ? 'plain' : TEAMS[myTeam].key} />
             <span>{mine.playing ? 'Você joga' : `Você é o ${waiting.indexOf(mine) + 1}º da espera`}
-              {!started && !m.rounds?.length && <button className="textlink" onClick={() => setOpen('leave')}>Não vou mais</button>}</span></p>
+              {!started && !m.started_at && !m.rounds?.length && <button className="textlink" onClick={() => setOpen('leave')}>Não vou mais</button>}</span></p>
         ) : !closed && !m.suspended && (
           <button className={`btn ${m.is_creator && playing.length ? 'line' : 'go'}`} disabled={busy} onClick={() => void act(() => rpc('join_match', { p_match: m.id }), 'Presença confirmada.')}>Tô dentro</button>
         )}
         {m.is_creator && playing.length > 0 && !draw && (
           <button className="btn go" disabled={busy} onClick={() => void runDraw()}>Sortear times</button>
         )}
-        {draw && m.is_creator && full && soon && !running ? <Link href={`/partida/${m.id}/ao-vivo`} className="btn go">{m.rounds!.length ? 'Próxima rodada' : 'Começar'}</Link>
+        {canStart && until <= 3 * 3600e3 ? <button className="btn go" disabled={busy} onClick={askStart}>Começar partida</button>
+          : draw && m.is_creator && live && !running ? <Link href={`/partida/${m.id}/ao-vivo`} className="btn go">{m.rounds!.length ? 'Próxima rodada' : 'Começar'}</Link>
           : draw && <button className="btn dark" onClick={() => void copy(teamsText(m), 'Times copiados. É só colar no grupo.')}>Copiar times</button>}
         {m.suspended && !mine && <p className="in">Você está de gancho nesta partida</p>}
       </footer>}
@@ -264,6 +281,14 @@ export function MatchPage({ id }: { id: string }) {
           <button className="textlink" onClick={() => setOpen(null)}>Continuar no jogo</button>
         </Sheet>
       )}
+      {open === 'start' && (
+        <Sheet title="Começar agora?" onClose={() => setOpen(null)}>
+          <p>O jogo está marcado para {w.weekday}, {w.date}, às {w.time}. Depois de começar, ninguém mais sai da lista sozinho.</p>
+          <button className="btn go" disabled={busy} onClick={() => void begin()}>Começar partida</button>
+          <button className="textlink" onClick={() => setOpen(null)}>Ainda não</button>
+        </Sheet>
+      )}
+      {open === 'finish' && <FinishSheet m={m} busy={busy} act={act} onClose={() => setOpen(null)} />}
       {open === 'rules' && <RulesSheet m={m} onClose={() => setOpen(null)} />}
       {open === 'redraw' && (
         <Sheet title="Sortear de novo?" onClose={() => setOpen(null)}>

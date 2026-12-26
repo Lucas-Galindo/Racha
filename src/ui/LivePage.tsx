@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react'
-import { Link, useLocation } from 'wouter'
+import { Link } from 'wouter'
 import { rpc } from '../lib/backend'
 import { keepersFor } from '../lib/keepers'
 import { clock, doneRounds, elapsed } from '../lib/results'
 import { TEAMS } from '../lib/rules'
 import type { Round } from '../lib/types'
 import { Sheet } from './bits'
+import { FinishSheet } from './FinishSheet'
 import { RulesSheet } from './Rules'
 import { StatsForm } from './StatsForm'
 import { TopBar } from './TopBar'
@@ -85,7 +86,6 @@ export function RoundLine({ r, n, children }: { r: Round; n: number; children?: 
 export function LivePage({ id }: { id: string }) {
   const { m, failed, busy, act, load, skew } = useMatch(id, true)
   const [sheet, setSheet] = useState<null | 'mine' | 'rules' | 'finish'>(null)
-  const [, go] = useLocation()
   useAwake()
   const home = `/partida/${id}`
 
@@ -98,6 +98,8 @@ export function LivePage({ id }: { id: string }) {
 
   const open = m.rounds.find((r) => !r.ended)
   const done = doneRounds(m)
+  // Sem a migração 0004, o jogo ainda abre sozinho 1 hora antes.
+  const waiting = m.started_at === null
   const last = done.at(-1)
   const boss = m.is_creator
   const draw = m.draw && !m.draw.stale ? m.draw : null
@@ -139,7 +141,7 @@ export function LivePage({ id }: { id: string }) {
     <main className="live">
       <header className="live-top">
         <TopBar to={home} label="Voltar" />
-        <h1>{open ? `Rodada ${m.rounds.length}` : m.finished_at ? 'Jogo encerrado' : done.length ? `Fim da rodada ${done.length}` : 'Durante o jogo'}</h1>
+        <h1>{open ? `Rodada ${m.rounds.length}` : m.finished_at ? 'Partida finalizada' : done.length ? `Fim da rodada ${done.length}` : 'Durante o jogo'}</h1>
         {open && <Clock key={open.id + open.ended} r={open} limit={limit} skew={skew} />}
       </header>
 
@@ -153,7 +155,13 @@ export function LivePage({ id }: { id: string }) {
             <button className="btn go" disabled={busy} onClick={() => void time('end')}>Encerrar rodada</button>
           </div>
         )}
-        {!open && !m.finished_at && boss && (draw ? (
+        {waiting && !m.finished_at && boss && draw && (
+          <section>
+            <button className="btn go" disabled={busy} onClick={() => { unlock(); void act(() => rpc('start_match', { p_match: id, p_start: true })) }}>Começar partida</button>
+            <p className="hint">Depois você escolhe os times da primeira rodada.</p>
+          </section>
+        )}
+        {!open && !m.finished_at && boss && !(waiting && draw) && (draw ? (
           <section className="next">
             <h2>{pairs.length === 1 ? `Abrir a rodada ${done.length + 1}` : done.length ? "Quem joga agora?" : "Quem começa?"}</h2>
             {pairs.map((p) => (
@@ -165,7 +173,7 @@ export function LivePage({ id }: { id: string }) {
             {last && <button className="textlink" disabled={busy} onClick={() => void time('reopen')}>Foi engano, reabrir a rodada {done.length}</button>}
           </section>
         ) : <p className="note">{m.draw?.stale ? 'A lista mudou. Sorteie os times de novo para começar outra rodada.' : 'Sorteie os times para começar.'} <Link href={home}>Ir para a partida</Link></p>)}
-        {!open && !m.finished_at && !boss && <p className="note">Esperando quem organiza abrir a próxima rodada.</p>}
+        {!open && !m.finished_at && !boss && <p className="note">{waiting ? 'A partida ainda não começou.' : 'Esperando quem organiza abrir a próxima rodada.'}</p>}
 
         {done.length > 0 && (
           <section>
@@ -177,19 +185,15 @@ export function LivePage({ id }: { id: string }) {
           {mine && m.rounds.length > 0 && <button className="btn dark" onClick={() => setSheet('mine')}>Meus gols e assistências</button>}
           {(m.finished_at || m.over) && <Link href={`${home}/dados`} className="btn dark">Ver dados do jogo</Link>}
           <button className="btn line" onClick={() => setSheet('rules')}>Regras do jogo</button>
-          {boss && !m.finished_at && done.length > 0 && <button className="btn line danger" onClick={() => setSheet('finish')}>Encerrar o jogo</button>}
+          {boss && !m.over && done.length > 0 && <Link href={`${home}/dados`} className="btn line">Corrigir placares</Link>}
+          {boss && !m.finished_at && (m.started_at || m.rounds.length > 0) && <button className="btn line danger" onClick={() => setSheet('finish')}>Finalizar partida</button>}
+          {boss && m.started_at && !m.finished_at && !m.rounds.length && <button className="textlink" disabled={busy} onClick={() => void act(() => rpc('start_match', { p_match: id, p_start: false }), 'Início desfeito.')}>Foi engano, a partida ainda não começou</button>}
         </div>
       </div>
 
       {sheet === 'rules' && <RulesSheet m={m} onClose={() => setSheet(null)} />}
       {sheet === 'mine' && mine && <Sheet title="Meus números" onClose={() => setSheet(null)}><StatsForm m={m} entry={mine} onSaved={async () => { await load(); setSheet(null) }} /></Sheet>}
-      {sheet === 'finish' && (
-        <Sheet title="Encerrar o jogo?" onClose={() => setSheet(null)}>
-          <p>{open ? 'A rodada em andamento acaba com o placar de agora. ' : ''}Depois disso, cada jogador preenche as notas e o comprovante fica pronto. Você ainda pode corrigir os placares.</p>
-          <button className="btn go" disabled={busy} onClick={async () => { if (await act(() => rpc('finish_match', { p_match: id, p_done: true }))) go(`${home}/dados`) }}>Encerrar o jogo</button>
-          <button className="textlink" onClick={() => setSheet(null)}>Continuar jogando</button>
-        </Sheet>
-      )}
+      {sheet === 'finish' && <FinishSheet m={m} busy={busy} act={act} onClose={() => setSheet(null)} />}
     </main>
   )
 }

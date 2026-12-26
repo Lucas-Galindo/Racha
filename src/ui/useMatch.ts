@@ -3,7 +3,7 @@ import { rpc } from '../lib/backend'
 import type { Match, Round } from '../lib/types'
 import { oops, toast } from './bits'
 
-type Live = Pick<Match, 'now' | 'finished_at'> & { rounds: Round[] }
+type Live = Pick<Match, 'now' | 'finished_at' | 'started_at'> & { rounds: Round[] }
 
 /** Mantém a partida em dia. Com `live`, busca só o placar a cada 3 segundos e o resto de vez em quando. */
 export function useMatch(id: string, live = false) {
@@ -30,7 +30,7 @@ export function useMatch(id: string, live = false) {
     skew.current = Date.parse(next.now!) - Date.now()
     setM((old) => {
       if (!old) return old
-      if (next.rounds.some((r) => !old.lineups?.[r.draw_id]) || next.finished_at !== old.finished_at) void load().catch(() => {})
+      if (next.rounds.some((r) => !old.lineups?.[r.draw_id]) || next.finished_at !== old.finished_at || next.started_at !== old.started_at) void load().catch(() => {})
       return { ...old, rounds: next.rounds }
     })
   }, [id, load])

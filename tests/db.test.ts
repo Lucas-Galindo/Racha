@@ -1,6 +1,9 @@
 import { PGlite } from '@electric-sql/pglite'
 import { beforeAll, describe, expect, it } from 'vitest'
 import init from '../supabase/migrations/0001_init.sql?raw'
+import levels from '../supabase/migrations/0002_nivel_do_organizador.sql?raw'
+import begin from '../supabase/migrations/0004_comecar_e_finalizar.sql?raw'
+import live from '../supabase/migrations/0003_jogo_ao_vivo.sql?raw'
 import { call, setup, SUPABASE_STUB, upgrade } from '../src/lib/pg'
 import type { Match, MatchSummary } from '../src/lib/types'
 
@@ -256,19 +259,20 @@ describe('nível dado por quem organiza', () => {
 
 describe('jogo ao vivo', () => {
   /** Partida com `n` pessoas, times na ordem da lista e início em `h` horas. */
-  async function game(n: number, h = 0.5, owner = users[0]) {
+  async function game(n: number, h = 0.5, owner = users[0], begin = true) {
     const { id, m } = await newMatch(owner, h)
     await join(id, m.pin!, 0, n)
     const e = (await get(id, owner)).entries.map((x) => x.id)
     const size = n === 20 ? 6 : n / 2
     const teams = n === 20 ? [e.slice(0, 6), e.slice(6, 12), e.slice(12, 18)] : [e.slice(0, size), e.slice(size)]
     await call(db, owner, 'save_draw', { p_match: id, p_teams: teams, p_keepers: n === 20 ? e.slice(18) : [], p_order: e })
+    if (begin) await call(db, owner, 'start_match', { p_match: id, p_start: true })
     return { id, e }
   }
   const start = (id: string, a = 0, b = 1, u = users[0]) => call(db, u, 'start_round', { p_match: id, p_a: a, p_b: b, p_keepers: [], p_turns: [] })
   const goal = (id: string, r: string, a: number, b: number, u = users[0]) => call(db, u, 'add_goal', { p_match: id, p_round: r, p_a: a, p_b: b })
   const clock = (id: string, p_action: string) => call(db, users[0], 'round_clock', { p_match: id, p_action })
-  const past = (id: string, h: number) => db.query('update app.matches set starts_at = $1 where id = $2', [iso(-h), id])
+  const past = (id: string, h: number) => db.query('update app.matches set starts_at = $1, started_at = $1 where id = $2', [iso(-h), id])
 
   it('acaba no limite de gols, pausa, desfaz e guarda os times de cada rodada', async () => {
     const { id, e } = await game(20)
@@ -303,9 +307,36 @@ describe('jogo ao vivo', () => {
     await expect(call(db, users[20], 'enter_pin', { p_pin: x.pin }).then(() => call(db, users[20], 'join_match', { p_match: id }))).rejects.toThrow(/terminou/)
   })
 
-  it('só abre 1 hora antes e deixa lançar rodada depois', async () => {
+  it('só começa pelo botão, em qualquer horário, e dá para desfazer', async () => {
+    const { id, e } = await game(12, 30, users[0], false)
+    const begin = (p_start: boolean, u = users[0]) => call(db, u, 'start_match', { p_match: id, p_start })
+    await expect(start(id)).rejects.toThrow(/Começar partida/)
+    await expect(call(db, users[0], 'finish_match', { p_match: id, p_done: true })).rejects.toThrow(/Começar partida/)
+    await expect(begin(true, users[1])).rejects.toThrow(/organiza/)
+    await call(db, users[0], 'set_co_host', { p_match: id, p_player: users[1] })
+    await begin(true, users[1])
+    expect((await get(id, users[2])).started_at).toBeTruthy()
+    await expect(call(db, users[2], 'leave_match', { p_match: id })).rejects.toThrow(/começou/)
+    await begin(false)
+    expect((await get(id)).started_at).toBeNull()
+    await begin(true)
+    await start(id)
+    await expect(begin(false)).rejects.toThrow(/rodada/)
+    // Atrasou: passou do horário previsto, mas só acaba ao finalizar.
+    await db.query('update app.matches set starts_at = $1, started_at = $2 where id = $3', [iso(-1.5), iso(-0.5), id])
+    expect((await get(id)).over).toBe(false)
+    await expect(call(db, users[2], 'save_stats', { p_match: id, p_entry: e[2], p_stats: { passes: 5 } })).rejects.toThrow(/fim do jogo/)
+    await call(db, users[1], 'finish_match', { p_match: id, p_done: true })
+    expect((await get(id)).over).toBe(true)
+    await call(db, users[1], 'finish_match', { p_match: id, p_done: false })
+    expect((await get(id)).over).toBe(false)
+    await past(id, 5) // ninguém finalizou: fecha sozinha
+    expect((await get(id)).over).toBe(true)
+    const undrawn = await newMatch()
+    await expect(call(db, users[0], 'start_match', { p_match: undrawn.id, p_start: true })).rejects.toThrow(/Sorteie/)
+  })
+  it('deixa lançar e apagar rodada depois', async () => {
     const { id } = await game(12, 5)
-    await expect(start(id)).rejects.toThrow(/1 hora antes/)
     await past(id, 3)
     await call(db, users[0], 'add_round', { p_match: id, p_a: 0, p_b: 1, p_score_a: 1, p_score_b: 2 })
     const r = (await get(id)).rounds!
@@ -316,9 +347,10 @@ describe('jogo ao vivo', () => {
   })
 
   it('cada um preenche o seu, e a correção de quem organiza vale mais', async () => {
-    const { id, e } = await game(12)
+    const { id, e } = await game(12, 0.5, users[0], false)
     const save = (u: string, entry: string, p_stats: object) => call(db, u, 'save_stats', { p_match: id, p_entry: entry, p_stats })
     await expect(save(users[1], e[1], { goals: 1 })).rejects.toThrow(/começar/)
+    await call(db, users[0], 'start_match', { p_match: id, p_start: true })
     await start(id)
     await save(users[1], e[1], { goals: 9 })
     await expect(save(users[1], e[1], { dribbles: 7 })).rejects.toThrow(/fim do jogo/)
@@ -435,4 +467,36 @@ describe('segundo anfitrião e cancelamento', () => {
     await cancel(boss, false)
     expect((await get(a.id, users[2])).cancelled).toBe(false)
   })
+})
+
+it('a migração 0004 não deixa presa uma partida que já tinha rodadas', async () => {
+  const old = new PGlite()
+  await old.exec(SUPABASE_STUB)
+  for (const sql of [init, levels]) await old.exec(sql)
+  await expect(old.exec(begin)).rejects.toThrow(/0003/)
+  await old.exec('rollback')
+  await old.exec(live)
+  const u = (await old.query<{ id: string }>('insert into auth.users (email, raw_user_meta_data) values ($1, $2) returning id',
+    ['a@x.invalid', { full_name: 'Ana Teste', username: 'ana', phone: '18990001111', stars: 4, position: 'meio' }])).rows[0].id
+  const make = async (h: number) => {
+    const id = await call<string>(old, u, 'create_match', { p_place: 'Arena', p_field: '', p_starts_at: iso(h), p_duration: 60, p_total_cents: 0, p_pix: '' })
+    await call(old, u, 'add_entries', { p_match: id, p_people: Array.from({ length: 12 }, (_, i) => ({ name: `Convidado ${i}`, stars: 3, position: 'livre' })) })
+    const e = (await call<Match>(old, u, 'get_match', { p_match: id })).entries.map((x) => x.id)
+    await call(old, u, 'save_draw', { p_match: id, p_teams: [e.slice(0, 6), e.slice(6)], p_keepers: [], p_order: e })
+    return id
+  }
+  const [going, future] = [await make(0.5), await make(48)]
+  await call(old, u, 'start_round', { p_match: going, p_a: 0, p_b: 1, p_keepers: [], p_turns: [] })
+  const read = (id: string) => call<Match>(old, u, 'get_match', { p_match: id })
+  const before = await read(going)
+  expect(before.started_at).toBeUndefined() // o site usa isto para saber qual regra vale
+  await upgrade(old)
+  await upgrade(old)
+  const after = await read(going)
+  expect(after.started_at).toBeTruthy()
+  expect({ ...after, now: 0, started_at: 0 }).toEqual({ ...before, now: 0, started_at: 0 })
+  expect((await read(future)).started_at).toBeNull()
+  await call(old, u, 'finish_match', { p_match: going, p_done: true })
+  expect((await read(going)).over).toBe(true)
+  await expect(call(old, null, 'get_match', { p_match: going })).rejects.toThrow(/permission denied/)
 })
