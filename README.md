@@ -20,8 +20,7 @@ App para organizar o futebol entre amigos: quem vai, quem espera e times parelho
 - **Comprovante** do jogo em PDF, com um quadro por rodada.
 - **Regras da partida** que todos podem ler, **segundo anfitrião** e **cancelamento**.
 - **Gancho:** quem tem vaga e desiste a menos de 2 horas do jogo perde a próxima partida do mesmo anfitrião, que pode perdoar.
-
-Próxima etapa: valor por pessoa e comprovantes de pagamento.
+- **Pagamentos:** o app divide o valor do campo entre quem joga e quem organiza libera quando quiser. Cada um avisa que pagou, com ou sem comprovante, e quem organiza confirma.
 
 ## Rodar no computador
 
@@ -55,7 +54,7 @@ Começa na última nota de quem organiza ou, sem ela, nas estrelas do cadastro. 
 
 ## Privacidade
 
-As tabelas ficam em um schema que a API não expõe, e o site só chama funções que conferem quem está pedindo. Telefone aparece apenas para quem organiza a partida. Quem tem conta consegue procurar outros jogadores por nome para montar uma lista, sem ver o telefone.
+As tabelas ficam em um schema que a API não expõe, e o site só chama funções que conferem quem está pedindo. Telefone, comprovantes e a lista de quem pagou aparecem apenas para quem organiza a partida. Quem tem conta consegue procurar outros jogadores por nome para montar uma lista, sem ver o telefone.
 
 Dados reais, comprovantes e chaves nunca entram neste repositório.
 

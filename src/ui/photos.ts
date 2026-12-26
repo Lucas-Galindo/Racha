@@ -36,3 +36,30 @@ export async function squarePhoto(file: File): Promise<string> {
   canvas.getContext('2d')!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 240, 240)
   return canvas.toDataURL('image/jpeg', 0.8)
 }
+
+const asData = (b: Blob) => new Promise<string>((ok, no) => {
+  const r = new FileReader()
+  r.onload = () => ok(r.result as string)
+  r.onerror = () => no(new Error('Não consegui ler esse arquivo.'))
+  r.readAsDataURL(b)
+})
+
+/** Comprovante: PDF pequeno vai como está; imagem é reduzida, sem cortar. */
+export async function proofFile(file: File): Promise<string> {
+  if (file.type === 'application/pdf') {
+    if (file.size > 700_000) throw new Error('Esse PDF é grande demais. Mande um de até 700 KB ou um print da tela.')
+    return asData(file)
+  }
+  const img = await createImageBitmap(file).catch(() => {
+    throw new Error('Não consegui abrir esse arquivo. Mande um PDF, JPG ou PNG.')
+  })
+  const k = Math.min(1, 1500 / Math.max(img.width, img.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(img.width * k))
+  canvas.height = Math.max(1, Math.round(img.height * k))
+  const c = canvas.getContext('2d')!
+  c.fillStyle = '#fff'
+  c.fillRect(0, 0, canvas.width, canvas.height)
+  c.drawImage(img, 0, 0, canvas.width, canvas.height)
+  return canvas.toDataURL('image/jpeg', 0.72)
+}

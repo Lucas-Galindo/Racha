@@ -494,11 +494,101 @@ it('a migração 0004 não deixa presa uma partida que já tinha rodadas', async
   await upgrade(old)
   const after = await read(going)
   expect(after.started_at).toBeTruthy()
-  expect({ ...after, now: 0, started_at: 0 }).toEqual({ ...before, now: 0, started_at: 0 })
+  expect(after).toMatchObject({ ...before, now: after.now, started_at: after.started_at })
   expect((await read(future)).started_at).toBeNull()
   await call(old, u, 'finish_match', { p_match: going, p_done: true })
   expect((await read(going)).over).toBe(true)
   await expect(call(old, null, 'get_match', { p_match: going })).rejects.toThrow(/permission denied/)
+})
+
+describe('pagamentos', () => {
+  const PNG = 'data:image/png;base64,iVBORw0KGgo='
+  const paying = async (n = 13, h = 48) => {
+    const id = await call<string>(db, users[0], 'create_match', { p_place: 'Arena', p_field: '', p_starts_at: iso(h), p_duration: 60, p_total_cents: 25000, p_pix: 'chave@teste.invalid' })
+    await call(db, users[0], 'add_entries', { p_match: id, p_people: users.slice(0, n).map((player_id) => ({ player_id })) })
+    return { id, e: (await get(id)).entries.map((x) => x.id) }
+  }
+  const settle = (id: string, p_entry: string, p_action: string, u = users[0]) => call(db, u, 'settle', { p_match: id, p_entry, p_action })
+
+  it('divide só entre quem joga e só aparece depois de liberar', async () => {
+    const { id } = await paying()
+    expect((await get(id)).share_now).toBe(2084) // 250,00 por 12, arredondado para cima
+    const before = await get(id, users[1])
+    expect([before.share_cents, before.share_now, before.pix_key, before.payments, before.total_cents]).toEqual([null, null, null, null, null])
+    await expect(call(db, users[1], 'pay', { p_match: id })).rejects.toThrow(/liberado/)
+    await expect(call(db, users[1], 'set_share', { p_match: id, p_on: true })).rejects.toThrow(/organiza/)
+    await call(db, users[0], 'set_share', { p_match: id, p_on: true })
+    const after = await get(id, users[1])
+    expect([after.share_cents, after.pix_key, after.payments, after.total_cents]).toEqual([2084, 'chave@teste.invalid', null, null])
+    await expect(call(db, users[12], 'pay', { p_match: id })).rejects.toThrow(/vai jogar/)
+    const owes = async (u: string) => (await call<{ id: string; owes: boolean }[]>(db, u, 'my_matches')).find((m) => m.id === id)?.owes
+    expect([await owes(users[0]), await owes(users[1]), await owes(users[12])]).toEqual([false, true, false])
+    await call(db, users[1], 'pay', { p_match: id })
+    expect(await owes(users[1])).toBe(false)
+  })
+
+  it('confere, recusa, reenvia e desfaz, e só quem organiza abre o comprovante', async () => {
+    const { id, e } = await paying()
+    await call(db, users[0], 'set_share', { p_match: id, p_on: true })
+    await expect(call(db, users[1], 'pay', { p_match: id, p_proof: 'data:text/html;base64,PGI+' })).rejects.toThrow()
+    await call(db, users[1], 'pay', { p_match: id, p_proof: PNG })
+    const p = (await get(id)).payments![0]
+    expect(p).toMatchObject({ status: 'sent', proof: true, amount_cents: 2084 })
+    expect(await call(db, users[0], 'get_proof', { p_match: id, p_payment: p.id })).toBe(PNG)
+    for (const u of [users[1], users[2]]) await expect(call(db, u, 'get_proof', { p_match: id, p_payment: p.id })).rejects.toThrow(/organiza/)
+    const other = await call<string>(db, users[2], 'create_match', { p_place: 'Outra', p_field: '', p_starts_at: iso(48), p_duration: 60, p_total_cents: 0, p_pix: '' })
+    expect(await call(db, users[2], 'get_proof', { p_match: other, p_payment: p.id })).toBeNull()
+    await expect(settle(id, e[1], 'confirm', users[1])).rejects.toThrow(/organiza/)
+    await settle(id, e[1], 'refuse')
+    expect((await get(id, users[1])).my_payment).toMatchObject({ status: 'refused' })
+    await call(db, users[1], 'pay', { p_match: id })
+    expect((await get(id)).payments![0]).toMatchObject({ status: 'sent', proof: false })
+    await settle(id, e[1], 'confirm')
+    expect((await get(id, users[2])).paid).toBe(1)
+    await expect(call(db, users[1], 'pay', { p_match: id })).rejects.toThrow(/confirmado/)
+    await call(db, users[1], 'unpay', { p_match: id }) // confirmado não some
+    expect((await get(id)).paid).toBe(1)
+    await settle(id, e[1], 'undo')
+    expect((await get(id, users[1])).my_payment).toMatchObject({ status: 'sent' })
+    await call(db, users[1], 'unpay', { p_match: id })
+    await settle(id, e[2], 'confirm') // dinheiro na mão
+    await settle(id, e[2], 'undo')
+    expect((await get(id)).payments).toEqual([])
+    await call(db, users[0], 'set_share', { p_match: id, p_on: false })
+    expect((await get(id)).share_cents).toBeNull()
+  })
+
+  it('guarda o pagamento de quem sai, religa se voltar e recalcula só quando pedem', async () => {
+    const { id, e } = await paying(14)
+    await call(db, users[0], 'set_share', { p_match: id, p_on: true })
+    await settle(id, e[3], 'confirm')
+    await call(db, users[3], 'leave_match', { p_match: id })
+    let m = await get(id)
+    expect([m.share_cents, m.share_now, m.paid]).toEqual([1786, 2084, 0])
+    expect(m.payments![0]).toMatchObject({ entry_id: null, status: 'confirmed', amount_cents: 1786 })
+    await join(id, m.pin!, 3, 4)
+    m = await get(id)
+    expect([m.paid, m.payments!.length]).toEqual([1, 1])
+    await expect(call(db, users[0], 'refund', { p_match: id, p_payment: m.payments![0].id })).rejects.toThrow(/continua/)
+    await expect(call(db, users[0], 'set_share', { p_match: id, p_on: false })).rejects.toThrow(/pagamento/)
+    await call(db, users[3], 'leave_match', { p_match: id })
+    await call(db, users[0], 'set_share', { p_match: id, p_on: true })
+    await call(db, users[0], 'refund', { p_match: id, p_payment: m.payments![0].id })
+    m = await get(id)
+    expect([m.share_cents, m.payments]).toEqual([2084, []])
+  })
+
+  it('partida cancelada não cobra, e o que entrou pode ser devolvido', async () => {
+    const { id, e } = await paying()
+    await call(db, users[0], 'set_share', { p_match: id, p_on: true })
+    await settle(id, e[1], 'confirm')
+    await call(db, users[0], 'cancel_match', { p_match: id, p_cancel: true })
+    await expect(call(db, users[2], 'pay', { p_match: id })).rejects.toThrow(/cancelada/)
+    const m = await get(id)
+    await expect(call(db, users[1], 'refund', { p_match: id, p_payment: m.payments![0].id })).rejects.toThrow(/organiza/)
+    await call(db, users[0], 'refund', { p_match: id, p_payment: m.payments![0].id })
+    expect((await get(id)).payments).toEqual([])
+  })
 })
 
 it('estatísticas do jogador somam os jogos e respeitam quem pode ver', async () => {

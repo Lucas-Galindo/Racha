@@ -398,6 +398,27 @@ svg path { vector-effect: non-scaling-stroke; }
 .play { display: grid; gap: 10px; }
 .board .alert { color: var(--ink); display: grid; gap: 10px; }
 
+/* ---------- pagamentos */
+.fee-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.fee-now b { font: 850 46px/.95 var(--display); font-stretch: 112%; letter-spacing: -.03em; }
+.fee-now span { font-weight: 650; }
+.fee-now .ok { padding: 2px 10px; background: var(--granite); color: var(--mint); }
+.fee p.alert, .fee .alert { display: grid; gap: 10px; }
+.meter { height: 12px; background: var(--ash); }
+.meter i { display: block; height: 100%; background: var(--blue); transition: width .4s; }
+.pix { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; background: #fff; border: 2px solid var(--granite); }
+.pix span { display: grid; min-width: 0; font-size: 15px; color: var(--soft); }
+.pix b { color: var(--ink); font-size: 18px; overflow-wrap: anywhere; }
+.mini { min-height: 44px; padding: 6px 16px; background: var(--granite); color: var(--mint); font: 750 16px/1.1 var(--display); white-space: nowrap; }
+.dues li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--ash); }
+.dues li > span { display: grid; min-width: 0; }
+.dues li > div { display: flex; align-items: center; gap: 16px; margin-left: auto; }
+.dues .sent small, .dues .refused small { color: #b50531; font-weight: 600; }
+.attach { position: relative; }
+.attach input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.attach:focus-within { outline: 3px solid var(--blue); outline-offset: 3px; }
+.proof { width: 100%; height: auto; border: 1px solid var(--ash); }
+
 /* ---------- demonstração ---------- */
 .demo-bar button { font: inherit; text-decoration: underline; text-underline-offset: 3px; padding: 4px 6px; margin: -4px 0; }
 .boot p { position: absolute; left: 0; right: 0; top: calc(50% + 70px); padding: 0 var(--pad); text-align: center; font-weight: 600; color: var(--mint); }
@@ -432,3 +453,4 @@ svg path { vector-effect: non-scaling-stroke; }
 .player .table a { display: grid; justify-items: start; text-decoration: none; }
 .player .table a::first-line { text-decoration: underline; }
 .level-now em { flex-basis: 100%; margin-left: 0; }
+.owes { display: block; color: #b50531; font-weight: 650; }

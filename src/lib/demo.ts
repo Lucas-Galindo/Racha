@@ -53,7 +53,7 @@ async function seed(db: PGlite) {
   const people = (n: number) => ids.slice(0, n).map((player_id) => ({ player_id }))
   const make = async (owner: string, place: string, field: string, at: string, min: number, cents: number, n: number, pin: string) => {
     const m = await call<string>(db, owner, 'create_match', {
-      p_place: place, p_field: field, p_starts_at: at, p_duration: min, p_total_cents: cents, p_pix: '',
+      p_place: place, p_field: field, p_starts_at: at, p_duration: min, p_total_cents: cents, p_pix: 'racha@exemplo.com',
     })
     await call(db, owner, 'add_entries', { p_match: m, p_people: people(n) })
     // PIN fixo: o convite de um aparelho também abre na demonstração de outro.
@@ -121,6 +121,13 @@ async function seed(db: PGlite) {
       await call(db, e.player_id, 'save_stats', { p_match: id, p_entry: e.id, p_stats: {
         ...tally.get(e.id)!, dribbles: g(-back), passes: g(0), intercepts: g(back), steals: g(back) } })
     }
+    // Pagamentos: no jogo de ontem há de tudo; no anterior, dois atrasados; nos outros, tudo certo.
+    await call(db, me, 'set_share', { p_match: id, p_on: true })
+    for (const [n, e] of entries.filter((y) => y.playing).entries()) {
+      if ((i === 4 && n % 5 === 3) || (i === 3 && (n === 7 || n === 14))) continue
+      if (n) await call(db, e.player_id, 'pay', { p_match: id })
+      if (i < 4 || n % 5 !== 2) await call(db, me, 'settle', { p_match: id, p_entry: e.id, p_action: 'confirm' })
+    }
     const at = new Date(Date.parse(next(new Date().getUTCDay(), 20)) - (7 + daysAgo) * DAY * 60e3).toISOString()
     await db.query("update app.matches set starts_at = $1, started_at = $1, finished_at = $1::timestamptz + interval '95 minutes' where id = $2", [at, id])
   }
@@ -138,7 +145,8 @@ async function seed(db: PGlite) {
 
   // Um com a lista enchendo e um de outro organizador.
   await make(me, 'Society do Parque', '1', next(3, 20), 60, 24000, 17, '555555')
-  await make(ids[1], 'Quadra da Vila', '', next(6, 9, 1), 60, 18000, 9, '666666')
+  const other = await make(ids[1], 'Quadra da Vila', '', next(6, 9, 1), 60, 18000, 12, '666666')
+  await call(db, ids[1], 'set_share', { p_match: other, p_on: true })
   return me
 }
 
@@ -148,7 +156,7 @@ async function seed(db: PGlite) {
 
 const RESET = 'racha-demo-reset'
 /** Mude o número quando os dados inventados mudarem. */
-const COPY = 'v3'
+const COPY = 'v4'
 type Saved = { at: number; dump: Blob }
 
 const store = <T,>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>) =>

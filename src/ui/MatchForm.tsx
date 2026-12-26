@@ -132,10 +132,10 @@ export function MatchForm({ id }: { id?: string }) {
               <button type="button" key={n} aria-pressed={f.min === n} onClick={() => set({ min: n })}>{duration(n)}</button>
             ))}
           </div>
-          <Field label="Valor total do campo" hint={started ? 'O valor só podia mudar até o horário do jogo.' : 'Só quem organiza vê. Dá para mudar até o horário do jogo.'}>
+          <Field label="Valor total do campo" hint={started ? 'O valor só podia mudar até o horário do jogo.' : 'O app divide entre quem joga, e você libera quando quiser. Dá para mudar até o horário do jogo.'}>
             <input inputMode="decimal" placeholder="R$ 0,00" value={f.total} disabled={started} onChange={(e) => set({ total: e.target.value })} />
           </Field>
-          <Field label="Chave Pix (opcional)"><input value={f.pix} onChange={(e) => set({ pix: e.target.value })} maxLength={120} autoCapitalize="none" /></Field>
+          <Field label="Chave Pix (opcional)" hint="Aparece para quem está na partida quando você liberar o valor."><input value={f.pix} onChange={(e) => set({ pix: e.target.value })} maxLength={120} autoCapitalize="none" /></Field>
           {full && (
             <fieldset className="house">
               <legend><h2>Regras do jogo</h2></legend>

@@ -1,4 +1,4 @@
-import { duration, fieldName, when } from './format'
+import { duration, fieldName, money, when } from './format'
 import { TEAMS } from './rules'
 import type { Match } from './types'
 
@@ -34,6 +34,21 @@ export function inviteText(m: Match, origin: string): string {
     'Confirme sua presença:',
     `${origin}/entrar#${m.pin}`,
     `PIN: *${m.pin}*`,
+  ].join('\n')
+}
+
+export function duesText(m: Match, names: string[], origin: string): string {
+  return [
+    ...header(m),
+    '',
+    `💰 Ficou *${money(m.share_cents ?? 0)}* por pessoa`,
+    ...(m.pix_key ? [`Pix: ${m.pix_key}`] : []),
+    '',
+    '*Falta pagar*',
+    ...names.map((n) => `• ${n}`),
+    '',
+    'Pagou? Toque em "Já paguei" na partida:',
+    `${origin}/partida/${m.id}`,
   ].join('\n')
 }
 

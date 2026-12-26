@@ -66,7 +66,7 @@ function Hero({ m }: { m: MatchSummary }) {
       <span className="hero-place">{[m.place, fieldName(m.field_number)].filter(Boolean).join(', ')}</span>
       <span className="hero-foot">
         <span><b>{m.confirmed}</b> na lista. {explainList(m.confirmed, m.playing)}</span>
-        <em className={m.joined && !m.started ? 'ok' : ''}>{m.started ? 'Jogo em andamento' : m.joined ? 'Você está dentro' : 'Falta você confirmar'}</em>
+        <em className={m.joined && !m.started && !m.owes ? 'ok' : ''}>{m.started ? 'Jogo em andamento' : m.owes ? 'Falta pagar' : m.joined ? 'Você está dentro' : 'Falta você confirmar'}</em>
       </span>
     </Link>
   )
@@ -81,7 +81,7 @@ function Rows({ title, list }: { title: string; list: MatchSummary[] }) {
         return (
           <Link key={m.id} href={`/partida/${m.id}`} className={m.cancelled ? 'off' : ''}>
             <b>{w.day}</b>
-            <span><strong>{m.place}</strong><small>{m.cancelled ? 'Cancelada, ' : ''}{w.weekday}, {w.time}{m.is_creator ? ', você organiza' : ''}</small></span>
+            <span><strong>{m.place}</strong><small>{m.cancelled ? 'Cancelada, ' : ''}{w.weekday}, {w.time}{m.is_creator ? ', você organiza' : ''}{m.owes && <b className="owes">Falta pagar</b>}</small></span>
             <i>{m.confirmed}</i>
           </Link>
         )

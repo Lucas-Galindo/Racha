@@ -3,7 +3,7 @@ import { Link, useLocation } from 'wouter'
 import { rpc } from '../lib/backend'
 import { BASE } from '../lib/base'
 import { drawTeams } from '../lib/draw'
-import { duration, fieldName, money, phoneMask, when } from '../lib/format'
+import { duration, fieldName, phoneMask, when } from '../lib/format'
 import { keepersFor } from '../lib/keepers'
 import { number } from '../lib/results'
 import { explainList, TEAMS } from '../lib/rules'
@@ -13,6 +13,7 @@ import { AddPeople } from './AddPeople'
 import { copy, Disc, Sheet, Stars } from './bits'
 import { FinishSheet } from './FinishSheet'
 import { Level } from './Levels'
+import { Payments } from './Payments'
 import { usePhotos } from './photos'
 import { Pitch } from './Pitch'
 import { RulesSheet } from './Rules'
@@ -148,6 +149,8 @@ export function MatchPage({ id }: { id: string }) {
         )}
         {m.draw?.stale && playing.length > 0 && <p className="note">A lista mudou depois do sorteio. {m.is_creator ? 'Sorteie de novo para refazer os times.' : 'Espere o novo sorteio.'}</p>}
 
+        {!m.is_creator && <Payments m={m} busy={busy} act={act} />}
+
         {draw && (
           <section>
             <div className="head"><h2>Times</h2>
@@ -233,10 +236,10 @@ export function MatchPage({ id }: { id: string }) {
                 <p className="hint">O sorteio usa o nível que você der. Só quem organiza vê.</p>
               </>
             )}
-            {!!m.total_cents && <p className="hint">Campo: {money(m.total_cents)}. Só quem organiza vê esse valor por enquanto.</p>}
             {m.co_name && <p className="co"><span>Também organiza: <strong>{m.co_name}</strong></span>{m.is_owner && <button className="textlink" disabled={busy} onClick={() => void act(() => rpc('set_co_host', { p_match: m.id, p_player: null }), 'Só você organiza agora.')}>Remover</button>}</p>}
           </section>
         )}
+        {m.is_creator && <Payments m={m} busy={busy} act={act} />}
         {!m.is_creator && <p className="hint">Quem organiza: {[m.creator_name, m.co_name].filter(Boolean).join(' e ')}.</p>}
       </div>
 

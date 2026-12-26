@@ -33,6 +33,8 @@ export interface MatchSummary {
   cancelled?: boolean
   finished?: boolean
   started?: boolean
+  /** Joga, o valor foi liberado e ainda não avisou que pagou. */
+  owes?: boolean
 }
 
 export interface Entry {
@@ -96,12 +98,29 @@ export interface Match {
   /** Quando um anfitrião tocou em "Começar partida". Undefined em banco sem a migração 0004. */
   started_at?: string | null
   over?: boolean
+  /** Valor por pessoa. Null antes de liberar, undefined em banco sem a migração 0006. */
+  share_cents?: number | null
+  /** Quanto daria agora. Só para quem organiza. */
+  share_now?: number | null
+  paid?: number
+  my_payment?: Pick<Payment, 'status' | 'amount_cents' | 'proof'> | null
+  payments?: Payment[] | null
   rounds?: Round[]
   /** Os times de cada sorteio usado em alguma rodada. */
   lineups?: Record<string, string[][]>
   stats?: Record<string, Stats>
   suspended?: boolean
   suspensions?: { id: string; player_id: string; name: string; here: boolean }[] | null
+}
+
+export interface Payment {
+  id: string
+  /** Null quando a pessoa saiu da lista depois de pagar. */
+  entry_id: string | null
+  name: string
+  status: 'sent' | 'confirmed' | 'refused'
+  amount_cents: number
+  proof: boolean
 }
 
 export interface PlayerStats {
