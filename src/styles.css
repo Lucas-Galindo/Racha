@@ -453,4 +453,4 @@ svg path { vector-effect: non-scaling-stroke; }
 .player .table a { display: grid; justify-items: start; text-decoration: none; }
 .player .table a::first-line { text-decoration: underline; }
 .level-now em { flex-basis: 100%; margin-left: 0; }
-.owes { display: block; color: #b50531; font-weight: 650; }
+.rows .owes { display: block; color: #b50531; font: 650 15px/1.4 var(--body, inherit); font-family: inherit; letter-spacing: 0; }
