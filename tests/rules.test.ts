@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cost, drawTeams, similarity, type DrawPlayer } from '../src/lib/draw'
-import { fromInput, labels, parseMoney, phoneMask, toInput, when } from '../src/lib/format'
+import { dateMask, fromInput, labels, parseDate, parseMoney, phoneMask, toInput, when } from '../src/lib/format'
 import { keepersFor } from '../src/lib/keepers'
 import { explainList } from '../src/lib/rules'
 import type { Draw, Entry, Match, Position } from '../src/lib/types'
@@ -130,5 +130,17 @@ describe('formatos', () => {
     expect(explainList(11, 0)).toBe('Falta 1 pessoa para fechar 2 times.')
     expect(explainList(13, 12)).toBe('1 na espera. Falta 1 para 2 times de 7.')
     expect(explainList(19, 19)).toBe('3 times, um deles incompleto. Falta 1 para 20.')
+  })
+})
+
+describe('data e hora do Brasil', () => {
+  it('mostra de 00h a 23h, sempre em Brasília', () => {
+    const times = ['2027-01-10T03:00:00Z', '2027-01-10T12:05:00Z', '2027-01-10T15:00:00Z', '2027-01-11T02:59:00Z'].map((x) => when(x))
+    expect(times.map((x) => `${x.date} ${x.time}`)).toEqual(['10/01 00h', '10/01 09h05', '10/01 12h', '10/01 23h59'])
+  })
+  it('lê dia/mês/ano e recusa data que não existe', () => {
+    expect(['0', '0201', '02012027', '02/01/2027'].map(dateMask)).toEqual(['0', '02/01', '02/01/2027', '02/01/2027'])
+    expect(['02/01/2027', '02/01/27', '29/02/2028', '31/02/2027', '13/13/2027', '02/01'].map(parseDate))
+      .toEqual(['2027-01-02', '2027-01-02', '2028-02-29', null, null, null])
   })
 })

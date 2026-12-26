@@ -4,7 +4,7 @@ const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('pt-BR', 
 const weekdayFmt = fmt({ weekday: 'long' })
 const dayFmt = fmt({ day: '2-digit' })
 const monthFmt = fmt({ month: 'long' })
-const timeFmt = fmt({ hour: '2-digit', minute: '2-digit' })
+const timeFmt = fmt({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const dateFmt = fmt({ day: '2-digit', month: '2-digit' })
 
 export function when(iso: string) {
@@ -15,7 +15,7 @@ export function when(iso: string) {
     day: dayFmt.format(d),
     month: monthFmt.format(d),
     date: dateFmt.format(d),
-    time: m === '00' ? `${Number(h)}h` : `${Number(h)}h${m}`,
+    time: m === '00' ? `${h}h` : `${h}h${m}`,
   }
 }
 
@@ -38,9 +38,24 @@ export function parseMoney(text: string): number | null {
   return /^\d+(\.\d{1,2})?$/.test(normal) ? Math.round(Number(normal) * 100) : null
 }
 
-/** O campo datetime-local fala em horário de Brasília, que não tem horário de verão. */
+/** Data e hora do formulário são sempre de Brasília, seja qual for o fuso do aparelho. */
 export const toInput = (iso: string) => new Date(new Date(iso).getTime() - 3 * 3600e3).toISOString().slice(0, 16)
 export const fromInput = (v: string) => new Date(`${v}:00-03:00`).toISOString()
+
+/** Vai pondo as barras enquanto a pessoa digita: 02/01/2027. */
+export function dateMask(v: string): string {
+  const d = v.replace(/\D/g, '').slice(0, 8)
+  return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/')
+}
+
+/** "02/01/2027" vira "2027-01-02". Devolve null se a data não existir. */
+export function parseDate(v: string): string | null {
+  const m = v.trim().match(/^(\d{2})\/(\d{2})\/(\d{4}|\d{2})$/)
+  if (!m) return null
+  const iso = `${m[3].length === 2 ? `20${m[3]}` : m[3]}-${m[2]}-${m[1]}`
+  const d = new Date(`${iso}T12:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso) ? iso : null
+}
 
 export function shortName(name: string): string {
   return name.trim().split(/\s+/)[0]

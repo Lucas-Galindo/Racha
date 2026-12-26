@@ -265,3 +265,9 @@ svg path { vector-effect: non-scaling-stroke; }
 .star-picker.level div { margin: 0; }
 .star-picker.level label { padding: 9px 4px; }
 .star-picker.level svg { width: 28px; }
+
+.clock { display: grid; grid-template-columns: 1.15fr 1fr; gap: 6px 4px; min-width: 0; }
+.clock select { padding-inline: 8px 2px; }
+.clock:disabled select { background: transparent; border-color: var(--ash); color: var(--soft); opacity: 1; }
+.clock legend { margin-bottom: 6px; }
+.clock { gap: 0 4px; }

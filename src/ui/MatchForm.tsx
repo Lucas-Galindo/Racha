@@ -1,12 +1,21 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'wouter'
 import { rpc } from '../lib/backend'
-import { duration, fromInput, parseMoney, toInput } from '../lib/format'
+import { dateMask, duration, fromInput, parseDate, parseMoney, toInput, when } from '../lib/format'
 import type { Match } from '../lib/types'
 import { Field } from './bits'
 
 const LENGTHS = [60, 90, 120]
-const blank = { place: '', field: '', date: '', time: '', min: 60, total: '', pix: '' }
+const two = (n: number) => String(n).padStart(2, '0')
+const HOURS = Array.from({ length: 24 }, (_, i) => two(i))
+const MINUTES = Array.from({ length: 12 }, (_, i) => two(i * 5))
+
+/** Junta os campos do formulário. Null enquanto faltar algum. */
+function startsAt(f: { date: string; hour: string; minute: string }): string | null {
+  const day = parseDate(f.date)
+  return day && f.hour ? fromInput(`${day}T${f.hour}:${f.minute}`) : null
+}
+const blank = { place: '', field: '', date: '', hour: '', minute: '00', min: 60, total: '', pix: '' }
 
 export function MatchForm({ id }: { id?: string }) {
   const [, go] = useLocation()
@@ -21,9 +30,11 @@ export function MatchForm({ id }: { id?: string }) {
     rpc<Match>('get_match', { p_match: id })
       .then((m) => {
         if (!m.is_creator) return go(`/partida/${id}`, { replace: true })
-        const [date, time] = toInput(m.starts_at).split('T')
+        const [day, time] = toInput(m.starts_at).split('T')
+        const [hour, minute] = time.split(':')
+        const date = day.split('-').reverse().join('/')
         setStarted(new Date(m.starts_at) <= new Date())
-        setF({ place: m.place, field: m.field_number, date, time, min: m.duration_min, total: ((m.total_cents ?? 0) / 100).toFixed(2).replace('.', ','), pix: m.pix_key ?? '' })
+        setF({ place: m.place, field: m.field_number, date, hour, minute, min: m.duration_min, total: ((m.total_cents ?? 0) / 100).toFixed(2).replace('.', ','), pix: m.pix_key ?? '' })
       })
       .catch((e) => setError(e.message))
   }, [id, go])
@@ -33,13 +44,15 @@ export function MatchForm({ id }: { id?: string }) {
     if (!f) return
     const cents = parseMoney(f.total)
     if (f.place.trim().length < 2) return setError('Diga onde vai ser o jogo.')
-    if (!f.date || !f.time) return setError('Escolha a data e o horário.')
+    if (!parseDate(f.date)) return setError('Escreva a data assim: dia/mês/ano, como 02/01/2027.')
+    const starts = startsAt(f)
+    if (!starts) return setError('Escolha a hora do jogo.')
     if (!(f.min >= 10 && f.min <= 600)) return setError('A duração vai de 10 a 600 minutos.')
     if (cents === null) return setError('Escreva o valor assim: 250 ou 250,50.')
     setBusy(true)
     setError('')
     const args = {
-      p_place: f.place, p_field: f.field, p_starts_at: fromInput(`${f.date}T${f.time.slice(0, 5)}`),
+      p_place: f.place, p_field: f.field, p_starts_at: starts,
       p_duration: f.min, p_total_cents: cents, p_pix: f.pix,
     }
     try {
@@ -52,6 +65,9 @@ export function MatchForm({ id }: { id?: string }) {
     }
   }
 
+  const starts = f && startsAt(f)
+  const w = starts ? when(starts) : null
+
   return (
     <main className="split">
       <header className="board">
@@ -63,9 +79,21 @@ export function MatchForm({ id }: { id?: string }) {
         <form onSubmit={save} className="stack" noValidate>
           <Field label="Local"><input value={f.place} onChange={(e) => set({ place: e.target.value })} maxLength={80} /></Field>
           <div className="pair">
-            <Field label="Data"><input type="date" value={f.date} disabled={started} onChange={(e) => set({ date: e.target.value })} /></Field>
-            <Field label="Horário"><input type="time" value={f.time} disabled={started} onChange={(e) => set({ time: e.target.value })} /></Field>
+            <Field label="Data">
+              <input inputMode="numeric" placeholder="dd/mm/aaaa" maxLength={10} value={f.date} disabled={started} onChange={(e) => set({ date: dateMask(e.target.value) })} />
+            </Field>
+            <fieldset className="clock" disabled={started}>
+              <legend>Horário</legend>
+              <select aria-label="Hora, de 00 a 23" value={f.hour} onChange={(e) => set({ hour: e.target.value })}>
+                <option value="" disabled>--</option>
+                {HOURS.map((h) => <option key={h} value={h}>{h}h</option>)}
+              </select>
+              <select aria-label="Minutos" value={f.minute} onChange={(e) => set({ minute: e.target.value })}>
+                {[...new Set([...MINUTES, f.minute])].sort().map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </fieldset>
           </div>
+          <p className="hint" role="status">{w ? `${w.weekday}, ${w.day} de ${w.month}, às ${w.time} no horário de Brasília.` : 'Horário de Brasília, de 00h a 23h.'}</p>
           <div className="pair">
             <Field label="Número do campo"><input value={f.field} onChange={(e) => set({ field: e.target.value })} maxLength={12} /></Field>
             <Field label="Duração em minutos"><input type="number" inputMode="numeric" min={10} max={600} value={f.min || ''} onChange={(e) => set({ min: Number(e.target.value) })} /></Field>
